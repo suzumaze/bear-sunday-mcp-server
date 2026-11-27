@@ -143,15 +143,18 @@ ALPS links, and ambiguous conventions are not guessed.
 Ask:
 
 ```text
-Audit App Resources for Cacheable, Purge, Refresh, Link, Embed, JsonSchema, and Alps
-attributes. Separate static arguments from dynamic expressions and show per-file failures.
+Audit App Resources for Cacheable, NoHttpCache, Purge, Refresh, RefreshCache, DependsOn,
+Link, Embed, JsonSchema, and Alps attributes. Separate static arguments from dynamic
+expressions and show per-file failures.
 ```
 
 Use `bear_resource_attribute_index` for the bounded workspace view, then
 `bear_resource_attributes` for one Resource. The index has `total`/`truncated` and an
 independent `status` per Resource, so one malformed file does not erase facts from the
 others. Only the documented FQNs are recognized; application PHP is never evaluated.
-Both tools return an explicit-only argument policy. An omitted attribute argument does
+These are declarations, not effects: the tools report where `DependsOn`, `RefreshCache`,
+`NoHttpCache` and the other attributes are declared, and do not judge whether a declaration
+takes effect. Both tools return an explicit-only argument policy. An omitted attribute argument does
 not mean that the constructor has no default, and installed-package defaults are not
 expanded or guessed.
 
@@ -315,9 +318,15 @@ of them are cached.
 Typical tool sequence:
 
 1. `bear_resource_incoming_relations` for the child (Link/Embed pointing at it)
-2. `bear_resource_attributes` for each parent found (cache attributes such as `#[Cacheable]`)
+2. `bear_resource_attribute_index`, all pages (look for Resources whose
+   `#[DependsOn(uri: ...)]` points at the child; the index cannot filter by attribute, so page
+   until `truncated` is false; `DependsOn` does not appear in step 1, and step 3 finds it too if
+   its `uri` is one string literal)
 3. `bear_resource_references` for the child (URIs written as one string literal)
-4. `referencesOut` of `bear_resource_describe` for each parent (direct calls such as
+4. `bear_resource_attributes` for each parent found (cache attributes such as `#[Cacheable]`)
+5. `bear_resource_attributes` for the child itself (`#[Link(rel: 'collection')]` on `onGet`;
+   `#[Purge]`, `#[Refresh]` and `#[RefreshCache]` on its write methods)
+6. `referencesOut` of `bear_resource_describe` for each parent (direct calls such as
    `$this->resource->get()`)
 
 Result on BEAR.Kata (some items left out):
@@ -340,17 +349,48 @@ The parent `app://self/cache/authorProfile` has `#[Cacheable]` on its class.
 
 How to read it:
 
-- Embed relations and direct Resource client calls come back as separate answers. How a
-  child's change reaches the parent's cache can depend on which one is used. The docblock of
-  BEAR.Kata's `AuthorProfile` explains that an embedded child's Surrogate-Key is merged into the
-  parent automatically. For a direct call, look at the parent's `referencesOut` and check the
-  source.
+- Embed, `#[DependsOn]` and direct Resource client calls come back as separate answers. What
+  comes back is what is declared where. Whether a child's change reaches the parent's cache is
+  decided by the library's rules, and the server does not judge whether a declaration takes
+  effect. For a direct call, look at the parent's `referencesOut` and check the source.
+- In BEAR.QueryRepository 1.21 and later, an embedded (`#[Embed]`) child that ran with a body
+  is a dependency of its parent, even without `#[Cacheable]`, an ETag or a Surrogate-Key on the
+  child. The child's tags go into the parent's stored tags and Surrogate-Key, so a write to the
+  child invalidates the parent. A donut hole on a `#[CacheableResponse]` or `#[DonutCache]`
+  page has no body when it is stored, so this rule does not make it a dependency. Before 1.21
+  the rule may not hold; check the installed version in `composer.lock`.
+- As of 1.21, calling `CacheDependencyInterface::depends()` from a template no longer tags the stored
+  template on `#[CacheableResponse]` and `#[DonutCache]` pages. Embed such parts at the top
+  level of the body with `#[Embed]` instead.
+- `#[DependsOn(uri: ..., key: ...)]` goes on `onGet()` and declares that a list depends on its
+  rows. `key` names the body key that holds the rows. A `#[DependsOn]` on a class is not read in
+  1.21. The index shows where it is declared, on the class or on a method.
+  `bear_resource_incoming_relations` does not count `DependsOn` in `total`, so if you skip
+  step 2 or stop while `truncated` is true, the list of parents is a lower bound.
+- The child has declarations too. `#[Link(rel: 'collection', href: ...)]` on a row's `onGet`
+  purges the list when the row is written. `#[Purge]`, `#[Refresh]` and `#[RefreshCache]` act
+  only on `onPost`, `onPut`, `onPatch` and `onDelete`. A write to a Resource with no cache
+  attribute invalidates that Resource's own key.
 - When `unresolvedTotal` is not 0, the project has Link/Embed whose target is an expression,
   such as `src: self::BASE . '/item'`. Any of them may point at this child, so `total` is a
   lower bound. Check the source from `expression` and `line` in `unresolved`.
 - The server does not observe cache behavior. Headers added by interceptors or written by a
   parent class's `onGet`, and parts rendered from template helpers, are out of scope; read the
   source for those.
+
+What a write or an invalidation actually reaches is not answered by BEAR MCP. Use the upstream
+`qr-graph`. BEAR MCP reports where things are declared; `qr-graph` follows those declarations
+statically to what they reach, including resource layouts (`AbstractResourceLayout`, `EMBED`).
+
+```bash
+composer require --dev bear/query-repository-graph
+vendor/bin/qr-graph impact app://self/cache/author --json
+```
+
+Add `--method=onPut` to name a write method. `dump` and `snapshot` are also available. If the
+project commits a `qr-graph.snapshot.txt`, you can read that instead. `qr-graph` loads classes
+through the application's autoloader. BEAR MCP does not run `qr-graph`. See the
+[BEAR.QueryRepositoryGraph README](https://github.com/bearsunday/BEAR.QueryRepositoryGraph).
 
 ## 14. Interpret results safely
 

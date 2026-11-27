@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Documentation only: rewrite the use case "Trace which children a cached parent depends on"
+  (English and Japanese) for BEAR.QueryRepository 1.21: an embedded child that ran with a body is a dependency of its
+  parent, `#[DependsOn]` is found through `bear_resource_attribute_index` and is not in
+  `bear_resource_incoming_relations`, and what a write or invalidation reaches is computed by the
+  upstream `qr-graph` (`bear/query-repository-graph`), not by BEAR MCP. The attribute lists now
+  include `DependsOn`, `RefreshCache` and `NoHttpCache`, with a note that they are
+  declarations, not effects.
+
 ## [0.12.18] - 2026-12-03
 
 - Bundles BEAR extension v0.3.14, which also reads a resource URI ending with `/` as the `Index`

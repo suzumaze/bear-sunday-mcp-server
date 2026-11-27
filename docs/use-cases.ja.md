@@ -150,14 +150,17 @@ ALPS descriptor goArticleを説明してください。
 質問例:
 
 ```text
-App ResourceのCacheable、Purge、Refresh、Link、Embed、JsonSchema、Alps属性を監査し、
-静的引数と動的式を分け、file単位の失敗も表示してください。
+App ResourceのCacheable、NoHttpCache、Purge、Refresh、RefreshCache、DependsOn、Link、
+Embed、JsonSchema、Alps属性を監査し、静的引数と動的式を分け、file単位の失敗も
+表示してください。
 ```
 
 workspaceのbounded viewには`bear_resource_attribute_index`、単一Resourceの詳細には
 `bear_resource_attributes`を使います。indexには`total`/`truncated`とResourceごとの独立した
 `status`があるため、1つの壊れたfileで他のfactsを失いません。文書化されたFQNだけを認識し、
 application PHPは実行しません。
+返るのは宣言であり、効果ではありません。`DependsOn`、`RefreshCache`、`NoHttpCache`などが
+どこに宣言されているかを返し、その宣言が効くかどうかは判断しません。
 両toolは引数policyを`explicit_only`として返します。属性で省略された引数はconstructorにdefaultが
 無いことを意味せず、install済みpackageのdefault値を展開・推測しません。
 
@@ -307,9 +310,14 @@ app://self/cache/authorを変更します。これを埋め込んだりリンク
 代表的なtool sequence:
 
 1. 子に対する`bear_resource_incoming_relations`（子を指すLink/Embed）
-2. 見つかった親ごとの`bear_resource_attributes`（`#[Cacheable]`などのcache属性）
+2. `bear_resource_attribute_index`の全ページ（`#[DependsOn(uri: ...)]`が子を指すResourceを探す。
+   attributeでの絞り込みはないので、`truncated`がfalseになるまでページを送る。`DependsOn`は
+   手順1に出ない。`uri`が1つの文字列リテラルなら、手順3でも見つかる）
 3. 子に対する`bear_resource_references`（1つの文字列リテラルで書かれたURI）
-4. 親ごとの`bear_resource_describe`の`referencesOut`（`$this->resource->get()`などの直接呼び出し）
+4. 見つかった親ごとの`bear_resource_attributes`（`#[Cacheable]`などのcache属性）
+5. 子自身の`bear_resource_attributes`（`onGet`の`#[Link(rel: 'collection')]`、書き込みmethodの
+   `#[Purge]`、`#[Refresh]`、`#[RefreshCache]`）
+6. 親ごとの`bear_resource_describe`の`referencesOut`（`$this->resource->get()`などの直接呼び出し）
 
 BEAR.Kataでの結果（一部の項目を省略）:
 
@@ -331,15 +339,46 @@ BEAR.Kataでの結果（一部の項目を省略）:
 
 読み方:
 
-- Embedによる関係と、Resource clientによる直接呼び出しは、別々の答えとして返ります。
-  子の変更が親のcacheへどう届くかは、子の使い方で変わりえます。BEAR.Kataの`AuthorProfile`の
-  docblockは、Embedした子のSurrogate-Keyが親へ自動で合わさると説明しています。
-  直接呼び出しの場合は、親の`referencesOut`を見て、sourceで確かめます。
+- Embed、`#[DependsOn]`、Resource clientによる直接呼び出しは、別々の答えとして返ります。
+  返るのは、どこに何が宣言されているかです。子の変更が親のcacheへ届くかどうかは、ライブラリの
+  規則で決まります。BEAR MCPは、宣言が効くかどうかを判断しません。直接呼び出しは、親の
+  `referencesOut`を見て、sourceで確かめます。
+- BEAR.QueryRepository 1.21以降では、`#[Embed]`した子が本文つきで実行されると、子に`#[Cacheable]`、
+  ETag、Surrogate-Keyがなくても、親の依存になります。子のタグは親の保存タグとSurrogate-Keyに
+  入るので、子への書き込みで親が無効になります。`#[CacheableResponse]`や`#[DonutCache]`の
+  ページにあるdonut holeは、保存されるときに本文がないので、この規則では依存になりません。
+  1.21より前では、この規則が成り立つとは限りません。`composer.lock`で版を確かめます。
+- テンプレートの中から`CacheDependencyInterface::depends()`を呼んでも、1.21以降は、
+  `#[CacheableResponse]`や`#[DonutCache]`のページの保存済みtemplateにタグが付きません。
+  そうした部品は、本文の最上位で`#[Embed]`します。
+- `#[DependsOn(uri: ..., key: ...)]`は、`onGet()`に付けて、一覧が行に頼ることを宣言します。
+  `key`は、行が入る本文のキーです。classに付けた`#[DependsOn]`は、1.21では読まれません。
+  indexには、classかmethodかという宣言の場所が出ます。`bear_resource_incoming_relations`の
+  `total`には`DependsOn`が入りません。手順2を省くか、`truncated`がtrueのまま止めると、親の一覧は下限です。
+- 子の側にも宣言があります。行の`onGet`にある`#[Link(rel: 'collection', href: ...)]`は、行への
+  書き込みで一覧を消します。`#[Purge]`、`#[Refresh]`、`#[RefreshCache]`は、`onPost`、`onPut`、
+  `onPatch`、`onDelete`でだけ働きます。cache属性のないResourceへの書き込みは、そのResource自身の
+  キーを無効にします。
 - `unresolvedTotal`が0でなければ、行き先が式で書かれたLink/Embed（例:
   `src: self::BASE . '/item'`）がprojectにあります。そのどれかがこの子を指しているかもしれないので、
   `total`は下限です。`unresolved`の`expression`と`line`から、sourceを確かめます。
 - MCPはcacheの実際の動きを観測しません。interceptorが足すheader、親classの`onGet`が書くheader、
   template helperから描画する部品は対象外なので、sourceを読みます。
+
+書き込みや無効化が実際にどこへ届くかは、BEAR MCPでは出しません。上流の`qr-graph`で計算します。
+BEAR MCPは宣言の場所を返し、`qr-graph`はその宣言から届く先を静的にたどります。resource layout
+（`AbstractResourceLayout`のEMBED）も含みます。
+
+```bash
+composer require --dev bear/query-repository-graph
+vendor/bin/qr-graph impact app://self/cache/author --json
+```
+
+書き込みmethodを指定するときは、`--method=onPut`を付けます。`dump`と`snapshot`もあります。
+projectが`qr-graph.snapshot.txt`をcommitしているなら、それを読んでも構いません。`qr-graph`は
+classをアプリのautoloaderで読み込みます。BEAR MCPは`qr-graph`を実行しません。詳しくは
+[BEAR.QueryRepositoryGraphのREADME](https://github.com/bearsunday/BEAR.QueryRepositoryGraph)を
+見てください。
 
 ## 14. 結果を安全に解釈する
 
