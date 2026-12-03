@@ -6,7 +6,7 @@ namespace Suzumaze\BearSundayMcp;
 
 final class Version
 {
-    public const CURRENT = '0.12.17';
+    public const CURRENT = '0.12.18';
 
     private function __construct()
     {

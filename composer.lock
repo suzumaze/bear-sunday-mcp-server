@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "da7bc166f9c38bd900c6fa8523e03391",
+    "content-hash": "44ca5c12884d8b0c773dfe7def3e388f",
     "packages": [
         {
             "name": "amphp/amp",
@@ -3571,16 +3571,16 @@
         },
         {
             "name": "suzumaze/bear-phpactor-extension",
-            "version": "v0.3.13",
+            "version": "v0.3.14",
             "source": {
                 "type": "git",
                 "url": "https://github.com/suzumaze/bear-phpactor-extension.git",
-                "reference": "86da4050e269e68e037937539623634823dd8736"
+                "reference": "f5b496f8cd465d732b5443ca7e241a33159f6c5a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/suzumaze/bear-phpactor-extension/zipball/86da4050e269e68e037937539623634823dd8736",
-                "reference": "86da4050e269e68e037937539623634823dd8736",
+                "url": "https://api.github.com/repos/suzumaze/bear-phpactor-extension/zipball/f5b496f8cd465d732b5443ca7e241a33159f6c5a",
+                "reference": "f5b496f8cd465d732b5443ca7e241a33159f6c5a",
                 "shasum": ""
             },
             "require": {
@@ -3613,9 +3613,9 @@
             "description": "BEAR.Sunday extension for phpactor",
             "support": {
                 "issues": "https://github.com/suzumaze/bear-phpactor-extension/issues",
-                "source": "https://github.com/suzumaze/bear-phpactor-extension/tree/v0.3.13"
+                "source": "https://github.com/suzumaze/bear-phpactor-extension/tree/v0.3.14"
             },
-            "time": "2026-11-10T09:52:12+00:00"
+            "time": "2026-12-03T04:34:41+00:00"
         },
         {
             "name": "symfony/console",
