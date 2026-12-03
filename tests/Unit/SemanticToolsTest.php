@@ -479,6 +479,77 @@ final class SemanticToolsTest extends TestCase
         );
     }
 
+    public function testMapsFollowLinksAndSendsLinkerOnlyWhenGiven(): void
+    {
+        $client = new InMemoryLspClient(static function (string $method, array $params): array {
+            if ($method === 'bear/project/info') {
+                return self::projectInfoResult();
+            }
+
+            return self::ok(['method' => $method, 'params' => $params]);
+        });
+        $tools = new SemanticTools($client);
+        $uri = 'page://self/#link=self:goContactForm,self:doSubmitContact{?form*}';
+
+        self::assertSame(
+            self::ok([
+                'method' => 'bear/resource/followLinks',
+                'params' => ['uri' => $uri, 'contextPath' => null, 'method' => 'get'],
+            ]),
+            $tools->resourceFollowLinks($uri),
+        );
+        self::assertSame(
+            self::ok([
+                'method' => 'bear/resource/followLinks',
+                'params' => [
+                    'uri' => $uri,
+                    'contextPath' => 'tests/Story/ContactTest.php',
+                    'method' => 'post',
+                    'linker' => 'declared',
+                ],
+            ]),
+            $tools->resourceFollowLinks($uri, 'tests/Story/ContactTest.php', 'post', 'declared'),
+        );
+    }
+
+    public function testFollowLinksFailsClosedOnAnExtensionWithoutTheLinkChainRequestOrCapability(): void
+    {
+        $uri = 'page://self/#link=self:goContactForm';
+        $withoutCapability = new InMemoryLspClient(static function (string $method): array {
+            if ($method === 'bear/project/info') {
+                $result = self::projectInfoResult();
+                $result['data']['capabilities'] = ['diModuleGraph'];
+
+                return $result;
+            }
+
+            return self::ok([]);
+        });
+        $result = (new SemanticTools($withoutCapability))->resourceFollowLinks($uri);
+        self::assertSame('unsupported', $result['status']);
+        self::assertSame('semantic_capability_unavailable', $result['error']['code']);
+        self::assertSame(['bear/project/info'], array_column($withoutCapability->requests, 'method'));
+
+        $older = new InMemoryLspClient(static function (string $method): array {
+            if ($method === 'bear/project/info') {
+                $result = self::projectInfoResult();
+                $result['data']['requests'] = array_values(array_diff(
+                    $result['data']['requests'],
+                    ['bear/resource/followLinks'],
+                ));
+                $result['data']['capabilities'] = [];
+
+                return $result;
+            }
+
+            return self::ok([]);
+        });
+        $result = (new SemanticTools($older))->resourceFollowLinks($uri);
+        self::assertSame('unsupported', $result['status']);
+        self::assertSame('semantic_request_unavailable', $result['error']['code']);
+        self::assertSame(['bear/project/info'], array_column($older->requests, 'method'));
+    }
+
     public function testMapsAttributeAndContractToolsWithoutChangingSemanticResults(): void
     {
         $client = new InMemoryLspClient(static function (string $method, array $params): array {
@@ -698,6 +769,7 @@ final class SemanticToolsTest extends TestCase
                 'bear/resource/attributeIndex',
                 'bear/resource/references',
                 'bear/resource/incomingRelations',
+                'bear/resource/followLinks',
                 'bear/contract/compare',
                 'bear/schema/describeForResource',
                 'bear/route/resolve',
@@ -707,7 +779,7 @@ final class SemanticToolsTest extends TestCase
                 'bear/alps/describeDescriptor',
             ],
             'workspaceName' => 'fixture',
-            'capabilities' => ['contextScopedDiAopInventory', 'diModuleGraph'],
+            'capabilities' => ['contextScopedDiAopInventory', 'diModuleGraph', 'resourceLinkChain'],
         ]);
     }
 

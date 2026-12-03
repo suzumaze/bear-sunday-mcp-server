@@ -131,6 +131,7 @@ while (($message = readMessage()) !== null) {
                 'bear/resource/attributeIndex',
                 'bear/resource/references',
                 'bear/resource/incomingRelations',
+                'bear/resource/followLinks',
                 'bear/contract/compare',
                 'bear/schema/describeForResource',
                 'bear/route/resolve',
@@ -152,6 +153,7 @@ while (($message = readMessage()) !== null) {
                 'aopPointcutInventory',
                 'diModuleGraph',
                 'contextScopedDiAopInventory',
+                'resourceLinkChain',
             ],
             'versions' => [],
             'compatibilityIssues' => [],
@@ -178,7 +180,8 @@ while (($message = readMessage()) !== null) {
         'bear/template/forResource',
         'bear/alps/describeDescriptor',
         'bear/resource/references',
-        'bear/resource/incomingRelations' => success([
+        'bear/resource/incomingRelations',
+        'bear/resource/followLinks' => success([
             'method' => $method,
             'params' => $message['params'] ?? [],
         ]),

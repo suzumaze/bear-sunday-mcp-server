@@ -68,12 +68,24 @@ normal agent workflow.
 | Resolve framework identifiers | `bear_route_lookup`, `bear_sql_lookup`, `bear_template_lookup`, `bear_template_for_resource` |
 | Inspect ALPS relationships | `bear_alps_descriptor_lookup` |
 | Find callers and relation impact | `bear_resource_references`, `bear_resource_incoming_relations` |
+| Check a `#link=` story or link URI, see which `#[Link]` each hop uses, find where a chain breaks | `bear_resource_follow_links` |
 | Navigate from an exact source position | `lsp_definition`, `lsp_type_definition`, `lsp_references`, `lsp_hover` |
 | Discover links, symbols, or completions | `lsp_document_links`, `lsp_document_symbols`, `lsp_workspace_symbols`, `lsp_completion` |
 
 Treat contract comparison as presence-only unless the result explicitly proves more. Matching
 names do not prove matching types or meaning. Preserve ambiguity instead of selecting a candidate
 without evidence.
+
+Reach for `bear_resource_follow_links` before editing a `#[Link]` rel, and when a story test fails with
+`LinkRelException` (or another `LinkException`): it shows which `#[Link]` each hop reads, where the request
+lands, and which hop breaks (`missing_rel`, `no_method`, `unresolved_href`, `redirect_without_location`,
+`redirects_again`), so the cause is read from source instead of guessed from the exception. It walks the URI
+under both linkers: `walks.declared` is the one story tests use, so read it first for a failing test;
+`walks.default` is BEAR.Resource's `Linker`; `divergesAt` (absent when they agree; `-1` when the root request already differs) is the first hop where the two differ, and
+`linker` limits the walk to one. A hop or end that is `needs_runtime` or `ambiguous` is not decidable from
+source: report the listed candidates and do not pick one. `inferred: "next_rel"` is a guess that the runtime
+may not follow. Check that `bear_project_info` advertises `resourceLinkChain`; an older extension answers
+`unsupported`, and then the `#[Link]` attributes have to be read from source.
 
 Treat contract coverage as planning evidence, not a maturity score or a mandate to reach 100%.
 Before proposing files, select a small coherent Resource workflow based on the user's goal, inspect

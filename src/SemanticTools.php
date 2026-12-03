@@ -480,6 +480,27 @@ final class SemanticTools
         ]);
     }
 
+    /** @return array<string, mixed> */
+    public function resourceFollowLinks(
+        string $uri,
+        ?string $contextPath = null,
+        string $method = 'get',
+        ?string $linker = null,
+    ): array {
+        $params = [
+            'uri' => $uri,
+            'contextPath' => $contextPath,
+            'method' => $method,
+        ];
+        // Sent only when given: omitted means both walks.
+        if ($linker !== null) {
+            $params['linker'] = $linker;
+        }
+
+        // An extension without the resourceLinkChain capability answers unsupported here.
+        return $this->query('bear/resource/followLinks', $params, 'resourceLinkChain');
+    }
+
     /**
      * @param array<string, mixed> $params
      * @return array<string, mixed>
