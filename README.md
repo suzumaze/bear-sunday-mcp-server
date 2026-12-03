@@ -23,12 +23,12 @@ and AI clients.
 
 ## Status
 
-The server provides thirty-two read-only tools against the BEAR Semantic API and
+The server provides thirty-three read-only tools against the BEAR Semantic API and
 Phpactor's standard LSP. In addition to project, Resource, and schema facts, it resolves
 explicit Route names, SQL query IDs, Twig/Qiq template names, Resource templates, and ALPS
 descriptors. It also exposes allowlisted Resource attribute facts, a bounded attribute
-inventory, presence-only contract comparison, static Resource references, and incoming
-Link/Embed relations. Project-level contract coverage distinguishes absent, dynamic,
+inventory, presence-only contract comparison, static Resource references, incoming
+Link/Embed relations, and a static walk of a `#link=` URI chain. Project-level contract coverage distinguishes absent, dynamic,
 unresolved, available, and non-applicable JSON Schema and ALPS surfaces without treating
 optional adoption gaps as errors.
 It also explains source-derived binding selections under an explicitly supplied application
@@ -315,6 +315,7 @@ The complete Japanese reference is available in [MCPツール一覧](docs/tools.
 | `bear_alps_descriptor_lookup` | `bear/alps/describeDescriptor` | ALPS descriptor facts and explicit local relationships |
 | `bear_resource_references` | `bear/resource/references` | Static Resource URI and Route references with bounded source ranges (one string literal only, not URIs built from constants) |
 | `bear_resource_incoming_relations` | `bear/resource/incomingRelations` | Link/Embed relations targeting a Resource URI, plus `unresolved` Link/Embed targets that are not literal URIs and may point here |
+| `bear_resource_follow_links` | `bear/resource/followLinks` | A `#link=` URI chain followed from source without running the application: per hop the `#[Link]` used (file and line), where the request lands, and where the chain breaks, under both BEAR.Resource's `Linker` and BEAR.DevTools' `DeclaredMethodLinker`. Needs an extension that advertises `resourceLinkChain`; an older one answers `unsupported` |
 | `lsp_definition` | `textDocument/definition` | Definition locations at a saved workspace position |
 | `lsp_type_definition` | `textDocument/typeDefinition` | Type-definition locations, including Resource convention JSON Schemas |
 | `lsp_references` | `textDocument/references` | Reference locations at a saved workspace position |

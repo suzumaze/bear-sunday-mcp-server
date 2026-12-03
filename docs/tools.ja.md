@@ -1,7 +1,7 @@
 # MCPツール一覧
 
 BEAR.Sunday MCP Serverは、BEAR Semantic APIとPhpactorの標準LSPを
-用途別の32個のread-only toolとして公開します。
+用途別の33個のread-only toolとして公開します。
 
 - Resource URIなど、調べたいBEAR識別子が分かる場合は`bear_*` toolを使います。
 - 保存済みファイルのcursor位置が分かる場合は`lsp_*` toolを使います。
@@ -38,6 +38,7 @@ BEAR.Sunday MCP Serverは、BEAR Semantic APIとPhpactorの標準LSPを
 | `bear_alps_descriptor_lookup` | `bear/alps/describeDescriptor` | descriptor ID | ALPS descriptor factsと明示されたlocal relationship |
 | `bear_resource_references` | `bear/resource/references` | Resource URI、limit | 同じcanonical Resourceへ解決されたstatic URI/Route参照とsource range。1つの文字列リテラルで書かれたURIだけを見つけ、定数をつないだURIは対象外 |
 | `bear_resource_incoming_relations` | `bear/resource/incomingRelations` | Resource URI | 対象Resourceを指すLink/Embed relation。行き先がリテラルのURIでないLink/Embed（例：`src: self::BASE . '/item'`）はプロジェクト全体から`unresolved`に式・理由・行番号付きで返り、どれもここを指している可能性があるので、`unresolvedTotal`が0でなければ`total`は下限 |
+| `bear_resource_follow_links` | `bear/resource/followLinks` | `#link=`付きのURI、optionalなcontext path・method（既定はget）・linker（`default`か`declared`） | `#link=`の連鎖を、アプリを動かさずにソースからたどった結果。hopごとに、使う`#[Link]`（file:line）、リクエストの行き先、次のrelを読む場所、止まる所（`missing_rel`・`no_method`・`unresolved_href`・`redirect_without_location`・`redirects_again`）を示す。`walks.default`はBEAR.Resourceの`Linker`、`walks.declared`はストーリーテストが使うBEAR.DevToolsの`DeclaredMethodLinker`で、`divergesAt`は2つが最初に分かれるhop。拡張が`resourceLinkChain`を知らせないと`unsupported` |
 
 `bear_resource_describe`の`responseBody`は、methodごとにbodyの最上位キーの名前を返します。値の中身や
 入れ子のキーは返しません（値の型は、後で説明する`inferredTypes`に推論として入ります）。対象は、`$this->body`にキーが文字列の配列を1回代入し、その後に
@@ -77,6 +78,23 @@ Resourceクラス自身のdocblockがbodyの形を宣言している場合（`@p
 関数の定義の読み込みに時間がかかります（BEAR.Kataで約5秒）。
 
 Resourceの参照・Link/Embed・Resource呼び出しの位置は、バイト位置に加えて1始まりの行番号（`line`）でも返ります。
+
+`bear_resource_follow_links`は、`page://self/#link=self:goContactForm,self:doSubmitContact{?form*}`のような
+`#link=`の連鎖を、アプリを動かさずにたどります。ストーリーやlinkのURIをテストの前に確かめるとき、hopごとにどの
+`#[Link]`が使われるかを知りたいとき、連鎖がどこで切れるかを知りたいときに使います。URIは、コードやテストに書かれた
+まま（展開前のURI templateを含む）で渡します。`#link=`の文法に合わない断片は、`status: ok`のまま
+`data.status: "invalid_fragment"`と`message`・`segment`を返し、たどりません。
+
+2つのLinkerを別々にたどります。`walks.default`はBEAR.Resourceの`Linker`で、リンクをすべてGETで要求します。
+`walks.declared`はストーリーテストが使うBEAR.DevToolsの`DeclaredMethodLinker`で、`#[Link(method:)]`が宣言するmethodで
+要求し、303や`Location`付きの201のときは、そのLocationのResourceをGETして次のrelを読みます。`linker`で片方だけにできます。
+`divergesAt`は、2つが最初に分かれるhopの番号です（rootのリクエストの時点で違うときは`-1`）。2つが同じなら、項目ごと返りません。
+
+hopの`status`は、`ok`のほか、`missing_rel`・`unresolved_href`・`no_method`・`redirect_without_location`・
+`redirects_again`（ここで切れる）、`not_followed`（`crawl`）、`needs_runtime`、`not_reached`（手前で止まった）です。
+`needs_runtime`と、`end.status`の`ambiguous`は、ソースだけでは決められないという意味で、候補を並べて1つに決めません。
+`inferred: "next_rel"`は推測です。候補が複数あり、次のrelを宣言しているものが1つだけだったのでそれを選んだもので、
+実行時には別の候補になることがあります。`resourceLinkChain`を知らせない古い拡張では`unsupported`を返します。
 
 ## 標準LSP tools
 

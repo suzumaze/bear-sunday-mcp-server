@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Adds `bear_resource_follow_links`, which follows a `#link=` URI chain such as
+  `page://self/#link=self:goContactForm,self:doSubmitContact{?form*}` from source, without running the
+  application. For each hop it reports the `#[Link]` used (file and line), where the request lands, where
+  the next rel is read and where the chain breaks (`missing_rel`, `no_method`, `unresolved_href`,
+  `redirect_without_location`, `redirects_again`), under both BEAR.Resource's `Linker`
+  (`walks.default`) and BEAR.DevTools' `DeclaredMethodLinker`, the one story tests use
+  (`walks.declared`); `divergesAt` is the first hop where they differ (`-1` when the root request
+  already differs) and is absent when they agree.
+  `needs_runtime` and `ambiguous` mean the answer is not decidable from source and the candidates are
+  listed; `inferred: next_rel` marks a guess. It needs an extension that advertises the
+  `resourceLinkChain` capability; with an older one the tool answers `unsupported`.
+
 ## [0.12.17] - 2026-11-10
 
 - Bundles BEAR extension v0.3.13. `bear_resource_describe` no longer leaves out a `#[Link]` or

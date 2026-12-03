@@ -561,6 +561,42 @@ final class McpServerFactory
             outputSchema: self::envelopeSchema(),
         );
         $builder->addTool(
+            [$tools, 'resourceFollowLinks'],
+            name: 'bear_resource_follow_links',
+            title: 'Follow a #link= URI chain',
+            description: 'Follow a #link= URI chain (a story or link URI) from source, without running the '
+                . 'application. Use it before running tests on a story URI, to see which #[Link] each hop '
+                . 'uses, and to find where a chain breaks (missing_rel, no_method, unresolved_href, '
+                . 'redirect_without_location, redirects_again). walks.default follows BEAR.Resource\'s Linker; '
+                . 'walks.declared follows BEAR.DevTools\' DeclaredMethodLinker, the one story tests use; '
+                . 'divergesAt is the first hop where they differ. Set linker to read only one. A hop or end '
+                . 'that is needs_runtime or ambiguous is not decidable statically: the candidates are listed, '
+                . 'none is chosen. inferred: next_rel marks a guess (the one candidate that declares the next '
+                . 'rel), so the runtime may take another.',
+            annotations: $annotations,
+            inputSchema: self::objectSchema([
+                'uri' => [
+                    'type' => 'string',
+                    'maxLength' => 2048,
+                    'pattern' => '^(app|page)://',
+                    'description' => 'Root Resource URI with a #link= fragment, as written in code or a test, '
+                        . 'such as page://self/#link=self:goContactForm,self:doSubmitContact{?form*}.',
+                ],
+                'contextPath' => self::pathSchema('Optional workspace-relative context path.'),
+                'method' => [
+                    'type' => 'string',
+                    'enum' => ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'],
+                    'description' => 'HTTP method of the root request; get when omitted.',
+                ],
+                'linker' => [
+                    'type' => 'string',
+                    'enum' => ['default', 'declared'],
+                    'description' => 'Read only that linker\'s walk; both when omitted.',
+                ],
+            ], ['uri']),
+            outputSchema: self::envelopeSchema(),
+        );
+        $builder->addTool(
             [$lspTools, 'definition'],
             name: 'lsp_definition',
             title: 'Go to definition with Phpactor',

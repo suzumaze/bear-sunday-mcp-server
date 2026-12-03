@@ -153,6 +153,7 @@ final class McpStdioServerTest extends TestCase
             'bear_resource_attribute_index',
             'bear_resource_attributes',
             'bear_resource_describe',
+            'bear_resource_follow_links',
             'bear_resource_incoming_relations',
             'bear_resource_list',
             'bear_resource_references',
@@ -211,6 +212,15 @@ final class McpStdioServerTest extends TestCase
         self::assertStringContainsString(
             'does not evaluate matchers',
             $toolsByName['bear_aop_pointcuts']['description'],
+        );
+        self::assertStringContainsString(
+            'not decidable statically',
+            $toolsByName['bear_resource_follow_links']['description'],
+        );
+        self::assertSame(['uri'], $toolsByName['bear_resource_follow_links']['inputSchema']['required']);
+        self::assertSame(
+            ['default', 'declared'],
+            $toolsByName['bear_resource_follow_links']['inputSchema']['properties']['linker']['enum'] ?? null,
         );
         self::assertSame(
             100,
@@ -484,6 +494,47 @@ final class McpStdioServerTest extends TestCase
             ['uri' => 'app://self/user', 'contextPath' => null, 'limit' => 10],
             $references['result']['structuredContent']['data']['params'],
         );
+
+        $storyUri = 'page://self/#link=self:goContactForm,self:doSubmitContact{?form*}';
+        $followBoth = $this->request('tools/call', [
+            'name' => 'bear_resource_follow_links',
+            'arguments' => ['uri' => $storyUri],
+        ]);
+        self::assertSame(
+            'bear/resource/followLinks',
+            $followBoth['result']['structuredContent']['data']['method'],
+        );
+        self::assertSame(
+            ['uri' => $storyUri, 'contextPath' => null, 'method' => 'get'],
+            $followBoth['result']['structuredContent']['data']['params'],
+        );
+        $followDeclared = $this->request('tools/call', [
+            'name' => 'bear_resource_follow_links',
+            'arguments' => [
+                'uri' => $storyUri,
+                'contextPath' => 'tests/Story/ContactTest.php',
+                'method' => 'post',
+                'linker' => 'declared',
+            ],
+        ]);
+        self::assertSame(
+            [
+                'uri' => $storyUri,
+                'contextPath' => 'tests/Story/ContactTest.php',
+                'method' => 'post',
+                'linker' => 'declared',
+            ],
+            $followDeclared['result']['structuredContent']['data']['params'],
+        );
+        foreach (
+            [['method' => 'GET'], ['linker' => 'both'], ['uri' => 'https://example.com/#link=self:a']] as $invalid
+        ) {
+            $rejected = $this->request('tools/call', [
+                'name' => 'bear_resource_follow_links',
+                'arguments' => ['uri' => $storyUri, ...$invalid],
+            ]);
+            self::assertTrue(isset($rejected['error']) || ($rejected['result']['isError'] ?? false));
+        }
 
         $definition = $this->request('tools/call', [
             'name' => 'lsp_definition',

@@ -55,6 +55,7 @@ final class RealMcpEndToEndTest extends TestCase
                 'bear_resource_attribute_index',
                 'bear_resource_attributes',
                 'bear_resource_describe',
+                'bear_resource_follow_links',
                 'bear_resource_incoming_relations',
                 'bear_resource_list',
                 'bear_resource_references',
