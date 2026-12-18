@@ -111,6 +111,22 @@ Treat Resource attribute arguments as explicit source syntax only unless `argume
 otherwise. An omitted argument does not prove that its constructor has no default. Do not invent
 or hardcode installed-package defaults.
 
+Resource facts follow PHP, not only the class's own text. An `on*` method the Resource does not
+redeclare comes from the nearest parent; `sourcePath`, `declaringClass` and `line` say where each
+method, attribute and relation is written. When `methodsIncomplete` is present, a parent or trait
+could not be read: a method that is not listed may still exist, so do not report its absence. A
+`src`, `href`, `rel` or `uri` written as an expression of constants is evaluated from source
+(`resolvedFrom: "constant_expression"` and `template` on the relation; the attribute argument stays
+`type: "dynamic"` and adds `evaluated`). One that cannot be evaluated is listed in `unresolved` with a
+`detail`, not guessed. A resource layout (a class attribute extending `AbstractResourceLayout`) is
+returned as `layout`; its parts are relations with `origin: "layout"`, and a layout whose
+`appliesToOnGet` is `"unknown"`, or a class in `classAttributesNotRead`, could not be settled. A
+`#[DependsOn]` on an `onGet()` the Resource overrides has `origin: "overridden"`. Attributes
+(`NoHttpCache`, `RefreshCache`, `DependsOn` and `PurgeAll` included) are declarations, not effects:
+what a write or an invalidation reaches is computed by the upstream `qr-graph`
+(`bear/query-repository-graph`), not by these tools. An extension older than v0.3.15 returns none of
+these fields; check the extension version in `bear_project_info` before reading their absence.
+
 Treat `lsp_workspace_symbols` as a Phpactor index query for class, function, and constant records.
 It does not search methods, its index freshness is unknown, and an empty result is inconclusive.
 A class added since Phpactor last indexed the workspace can be missing even from an `ok` result

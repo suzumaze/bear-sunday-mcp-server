@@ -355,9 +355,17 @@ final class McpServerFactory
                 . 'what runs; a value that reads a variable an earlier loop writes is unknown. When the Qiq '
                 . 'template directory is known only at runtime, the Qiq template is left out of templates and '
                 . 'templatesUnresolved lists qiq. Relations and Resource calls carry a 1-based line. A Link '
-                . 'or Embed whose target is not a literal URI, such as src: self::BASE . \'/item\', is not '
-                . 'in relationsOut: relationsOutCoverage.unresolved lists it with the expression, a reason '
-                . 'and the line, and unresolvedTotal counts it.',
+                . 'or Embed whose src, href or rel is an expression of constants, such as self::BASE . '
+                . '\'/item\', is evaluated from source without running the application (resolvedFrom: '
+                . 'constant_expression, template). One that cannot be evaluated, such as $base . \'/item\', is '
+                . 'not in relationsOut: relationsOutCoverage.unresolved lists it with the expression, a '
+                . 'reason, a detail and the line, and unresolvedTotal counts it. A method the Resource does not '
+                . 'redeclare is the nearest parent\'s: methods and relations say where they are written '
+                . '(sourcePath, declaringClass, line), and methodsIncomplete {reason, name} says why a parent '
+                . 'or trait could not be read, so a method not listed may still exist. A class attribute whose '
+                . 'class extends AbstractResourceLayout is returned as layout, and its parts are relations of '
+                . 'onGet with origin layout; layout.problems and classAttributesNotRead report what could not '
+                . 'be settled.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
                 'applicationContext' => self::applicationContextSchema(),
@@ -376,9 +384,14 @@ final class McpServerFactory
             [$tools, 'resourceAttributes'],
             name: 'bear_resource_attributes',
             title: 'Describe BEAR Resource attributes',
-            description: 'Return allowlisted class and Resource-method attributes with bounded static arguments; '
-                . 'dynamic expressions are marked rather than evaluated. Only arguments written in source are '
-                . 'returned; omitted constructor defaults are not expanded.',
+            description: 'Return allowlisted class and Resource-method attributes, including NoHttpCache, '
+                . 'RefreshCache, DependsOn and PurgeAll, with bounded static arguments. Each attribute says '
+                . 'where it is written (file, line, declaringClass; byteRange is an offset in that file). '
+                . 'They are declarations as written, not effects. Dynamic expressions are marked dynamic '
+                . 'without a value; a src, href or uri written as an expression of constants stays dynamic and '
+                . 'also carries evaluated and expression. Only arguments written in source are returned; '
+                . 'omitted constructor defaults are not expanded. A DependsOn on an onGet the Resource '
+                . 'overrides has origin overridden. A layout the Resource declares is returned as layout.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
                 'resourceUri' => self::uriSchema(),
@@ -391,7 +404,9 @@ final class McpServerFactory
             name: 'bear_resource_attribute_index',
             title: 'Index BEAR Resource attributes',
             description: 'List paginated Resource attribute facts with an independent semantic status per Resource. '
-                . 'Only arguments written in source are returned; omitted constructor defaults are not expanded.',
+                . 'Only arguments written in source are returned; omitted constructor defaults are not expanded. '
+                . 'Attributes carry file, line and declaringClass as bear_resource_attributes does; a Resource '
+                . 'with a layout has layout without its parts (partCount).',
             annotations: $annotations,
             inputSchema: self::objectSchema([
                 'scheme' => [
@@ -548,10 +563,11 @@ final class McpServerFactory
             [$tools, 'resourceIncomingRelations'],
             name: 'bear_resource_incoming_relations',
             title: 'Find incoming BEAR Resource relations',
-            description: 'Find bounded, deterministic Link and Embed relations targeting a Resource. Links '
-                . 'and embeds anywhere in the project whose target is not a literal URI are listed in '
-                . 'unresolved (unresolvedTotal, unresolvedTruncated) because any of them may point here; '
-                . 'total is a lower bound when unresolvedTotal is not 0.',
+            description: 'Find bounded, deterministic Link and Embed relations targeting a Resource, '
+                . 'including the parts of a layout (origin layout) and ones written as an expression of '
+                . 'constants. Links and embeds anywhere in the project whose target cannot be read are '
+                . 'listed in unresolved (unresolvedTotal, unresolvedTruncated) because any of them may '
+                . 'point here; total is a lower bound when unresolvedTotal is not 0.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
                 'resourceUri' => self::uriSchema(),

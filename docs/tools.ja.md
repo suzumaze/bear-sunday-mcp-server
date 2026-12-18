@@ -26,9 +26,9 @@ BEAR.Sunday MCP Serverは、BEAR Semantic APIとPhpactorの標準LSPを
 | `bear_attribute_catalog` | `bear/attribute/catalog` | optional applicationContext、attribute、context path、limit、offset | Composer source mapから見つけたPHP attribute定義、target、constructor signature、docblock、source位置。context指定時はAOP condition参照も示すが、適用の証明ではない |
 | `bear_aop_applications` | `bear/aop/applications` | 必須applicationContext、optional Resource/interceptor/attribute/method、limit、offset | 明示contextにおけるResource methodとsource上で一致したinterceptor候補・順序。未解決pointcutを保持し、PHP実行やruntime weavingは観測しない |
 | `bear_resource_list` | `bear/resource/list` | scheme、prefix、limit、offset | 正規化されたResource URI、FQN、workspace相対pathの決定的なページ一覧 |
-| `bear_resource_describe` | `bear/resource/describe` | Resource URI | public `on*` method、parameter、bodyの最上位キーと値の型の推論（`responseBody`）、Link/Embed、template、schema |
-| `bear_resource_attributes` | `bear/resource/attributes` | Resource URI | allowlist済みclass/method属性と明示引数。省略されたconstructor defaultは展開しない |
-| `bear_resource_attribute_index` | `bear/resource/attributeIndex` | scheme、prefix、limit、offset | workspace内Resource属性のページ一覧、Resourceごとのstatus、explicit-only引数policy |
+| `bear_resource_describe` | `bear/resource/describe` | Resource URI | public `on*` method（Resourceが書き直していない`on*`は、いちばん近い親のもの。親やtraitを読めないときは`methodsIncomplete`が理由を返す）、parameter、bodyの最上位キーと値の型の推論（`responseBody`）、Link/Embed（定数の式で書かれた`src`・`href`・`rel`は評価する。layoutの部品は`origin: layout`）、それぞれを書いたfile・行・クラス、template、schema |
+| `bear_resource_attributes` | `bear/resource/attributes` | Resource URI | allowlist済みclass/method属性（`NoHttpCache`・`RefreshCache`・`DependsOn`・`PurgeAll`を含む）と明示引数、それぞれを書いたfile・行・クラス、Resourceのlayout。定数の式で書かれたURIは`evaluated`に評価結果が入る。省略されたconstructor defaultは展開しない |
+| `bear_resource_attribute_index` | `bear/resource/attributeIndex` | scheme、prefix、limit、offset | workspace内Resource属性のページ一覧、Resourceごとのstatus、Resourceのlayout（部品は含めず`partCount`）、explicit-only引数policy |
 | `bear_contract_compare` | `bear/contract/compare` | Resource URI、method、schema kind | Resource、JSON Schema、ALPS間の名前presence。型や意味の一致は主張しない |
 | `bear_schema_lookup` | `bear/schema/describeForResource` | Resource URI、request/response | boundedなSchema factsとworkspace相対path。raw JSON全体は返さない |
 | `bear_route_lookup` | `bear/route/resolve` | 明示的なRoute名 | Aura RouterのRouteからPage Resourceへの解決結果 |
@@ -37,7 +37,7 @@ BEAR.Sunday MCP Serverは、BEAR Semantic APIとPhpactorの標準LSPを
 | `bear_template_for_resource` | `bear/template/forResource` | Resource URI、engine | 規約template。Resourceだけ解決できた`not_found`では成功`data`を持たず、`partial`にResourceと探索pathを保持 |
 | `bear_alps_descriptor_lookup` | `bear/alps/describeDescriptor` | descriptor ID | ALPS descriptor factsと明示されたlocal relationship |
 | `bear_resource_references` | `bear/resource/references` | Resource URI、limit | 同じcanonical Resourceへ解決されたstatic URI/Route参照とsource range。1つの文字列リテラルで書かれたURIだけを見つけ、定数をつないだURIは対象外 |
-| `bear_resource_incoming_relations` | `bear/resource/incomingRelations` | Resource URI | 対象Resourceを指すLink/Embed relation。行き先がリテラルのURIでないLink/Embed（例：`src: self::BASE . '/item'`）はプロジェクト全体から`unresolved`に式・理由・行番号付きで返り、どれもここを指している可能性があるので、`unresolvedTotal`が0でなければ`total`は下限 |
+| `bear_resource_incoming_relations` | `bear/resource/incomingRelations` | Resource URI | 対象Resourceを指すLink/Embed relation。layoutの部品（`origin: layout`）や、定数の式で書かれたLink/Embedも含む。行き先を読めないLink/Embed（例：`src: $base . '/item'`）はプロジェクト全体から`unresolved`に式・理由・行番号付きで返り、どれもここを指している可能性があるので、`unresolvedTotal`が0でなければ`total`は下限 |
 | `bear_resource_follow_links` | `bear/resource/followLinks` | `#link=`付きのURI、optionalなcontext path・method（既定はget）・linker（`default`か`declared`） | `#link=`の連鎖を、アプリを動かさずにソースからたどった結果。hopごとに、使う`#[Link]`（file:line）、リクエストの行き先、次のrelを読む場所、止まる所（`missing_rel`・`no_method`・`unresolved_href`・`redirect_without_location`・`redirects_again`）を示す。`walks.default`はBEAR.Resourceの`Linker`、`walks.declared`はストーリーテストが使うBEAR.DevToolsの`DeclaredMethodLinker`で、`divergesAt`は2つが最初に分かれるhop。拡張が`resourceLinkChain`を知らせないと`unsupported` |
 
 `bear_resource_describe`の`responseBody`は、methodごとにbodyの最上位キーの名前を返します。値の中身や
@@ -78,6 +78,32 @@ Resourceクラス自身のdocblockがbodyの形を宣言している場合（`@p
 関数の定義の読み込みに時間がかかります（BEAR.Kataで約5秒）。
 
 Resourceの参照・Link/Embed・Resource呼び出しの位置は、バイト位置に加えて1始まりの行番号（`line`）でも返ります。
+
+`bear_resource_describe`と`bear_resource_attributes`、`bear_resource_attribute_index`は、書かれた場所も返します。
+属性は`file`（workspace相対）・`line`・`declaringClass`、`byteRange`はその`file`の中の位置です。relationは
+`sourcePath`・`byteOffset`・`line`・`declaringClass`、methodは`sourcePath`と`declaringClass`を持ちます。
+Resourceが書き直していない`on*` methodは、PHPと同じく、いちばん近い親のものです。親は、projectの`composer.json`の
+PSR-4（一致するprefixを長い順にすべて試す）と、Composerが作る`vendor/composer`のmapからファイルを読み、
+`BEAR\Resource\ResourceObject`までたどります。継承したmethodの属性とrelationは、そのmethodを宣言した親のファイルが
+根拠で、relationの`sourceUri`はResourceです。クラス属性とResource呼び出し（`referencesOut`）はResource自身のものだけです。
+親を読めないとき（ファイルがない、traitを読めない、traitが`on*`を宣言している、`use`に`as`・`insteadof`がある）は、
+`methodsIncomplete: {reason, name}`（`parent_not_read`・`trait_not_read`・`trait_declares_resource_method`・
+`trait_adaptation`）を返します。載っていないmethodが実際にはあるかもしれない、という意味です。`#[DependsOn]`は、
+親をたどって、すべての`onGet()`にあるものを集めます。Resourceが書き直した`onGet()`にあるものは`origin: "overridden"`です。
+
+`#[Embed]`の`src`・`rel`、`#[Link]`の`href`・`rel`、`#[DependsOn]`・`#[Refresh]`・`#[Purge]`の`uri`が定数の式
+（`self::BASE . '/item'`、`Routes::STOCK . '{?code}'`）で書かれているときは、アプリを動かさずに評価します。評価できたrelationは
+`resolvedFrom: "constant_expression"`と、評価した文字列`template`を持ちます。属性の引数は書かれたとおり
+`type: "dynamic"`・`value`なしのままで、`evaluated`と元の`expression`が加わります。global定数・enum・`static::`・関数呼び出し・
+読めないクラスの定数などは推測せず、`unresolved`に`detail`（例：`constant_not_read: Acme\Routes::STOCK`）付きで返します。
+
+`AbstractResourceLayout`を継承するクラスをクラス属性に付けたResourceは、`layout`（`name`・`class`・宣言した属性・`appliesToOnGet`・
+`parts`・`problems`）を返します。layoutの`EMBED`の各要素は、`onGet`のrelationとして`origin: "layout"`で`relationsOut`と
+`incomingRelations`にも入ります。BEAR.Resourceが`onGet()`の実行時に拒否するもの（`multiple_layouts`・`no_own_embed`・
+`rel_in_layout_and_method`）は、投げずに`problems`で知らせます。layoutは`onGet()`に結びつくので、`onGet()`がなければ
+`appliesToOnGet`は`false`、親を読み切れずに見つからなければ`"unknown"`です。クラス属性のクラスを読めないものは
+`classAttributesNotRead`に並び、「layoutではない」とは扱いません。`layout`が返るのは宣言であり、書き込みや無効化が
+どこへ届くかは、上流の`qr-graph`（`bear/query-repository-graph`）が静的に計算します。BEAR MCPは計算しません。
 
 `bear_resource_follow_links`は、`page://self/#link=self:goContactForm,self:doSubmitContact{?form*}`のような
 `#link=`の連鎖を、アプリを動かさずにたどります。ストーリーやlinkのURIをテストの前に確かめるとき、hopごとにどの
