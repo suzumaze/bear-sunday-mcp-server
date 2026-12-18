@@ -4,28 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-- Documentation only: rewrite the use case "Trace which children a cached parent depends on"
-  (English and Japanese) for BEAR.QueryRepository 1.21: an embedded child that ran with a body is a dependency of its
-  parent, `#[DependsOn]` is found through `bear_resource_attribute_index` and is not in
-  `bear_resource_incoming_relations`, and what a write or invalidation reaches is computed by the
-  upstream `qr-graph` (`bear/query-repository-graph`), not by BEAR MCP. The attribute lists now
-  include `DependsOn`, `RefreshCache`, `PurgeAll` and `NoHttpCache`, with a note that they are
-  declarations, not effects. The use cases now say that a `src` written as an expression of
-  constants is evaluated, and that a layout's parts are relations with `origin: layout`.
+## [0.12.19] - 2026-12-18
+
+- Bundles BEAR extension v0.3.15, which reads Resources the way PHP and BEAR.QueryRepository 1.21 see them.
+  No tool is added or changed in its input; the replies of `bear_resource_describe`,
+  `bear_resource_attributes`, `bear_resource_attribute_index` and `bear_resource_incoming_relations`
+  gain the fields below. An extension older than v0.3.15 returns none of them.
 - `bear_resource_attributes` and `bear_resource_attribute_index` also return `NoHttpCache`,
-  `RefreshCache`, `DependsOn` and `PurgeAll` (BEAR.QueryRepository 1.21), matched by fully qualified
+  `RefreshCache`, `DependsOn` and `PurgeAll` (new in BEAR.QueryRepository 1.21), matched by fully qualified
   class name. They are declarations as written: a `#[Purge]` on a method that is not a write method, or
-  a `#[DependsOn]` on a class, is reported but has no effect in 1.21. What a write invalidates is left
+  a `#[DependsOn]` on a class, is reported but has no effect in 1.21 or 1.22. What a write invalidates is left
   to `qr-graph impact --json`. Each attribute now says where it is written (`file`, `line`,
   `declaringClass`; `byteRange` is an offset in that `file`), and each relation of
   `bear_resource_describe` carries its `declaringClass` next to `sourcePath` and `byteOffset`.
-- Positional `#[Link]` and `#[Embed]` arguments are read for both BEAR.Resource layouts. With
-  BEAR.Resource 1.36, `#[Embed('author', 'app://self/author')]` was read with the URI as `rel` and
+- Positional `#[Link]` and `#[Embed]` arguments are read for both constructor signatures of these attributes,
+  before and from BEAR.Resource 1.36. With 1.36, `#[Embed('author', 'app://self/author')]` was read with the URI as `rel` and
   `src` reported as missing. The definition jump from an embedded template variable also reads
   positional `#[Embed]` arguments now.
 - A class is found under every matching PSR-4 prefix of `composer.json`, longest first, and then through
   the maps Composer generates in `vendor/composer` (read as text, never run). A page whose parent sits
-  under a shorter prefix than an `autoload-dev` entry is recognised as a Resource again, and a Resource
+  under a shorter prefix than an `autoload-dev` entry is now recognised as a Resource, and a Resource
   using an injection trait from `vendor` is no longer reported with `methodsIncomplete: trait_not_read`.
 - `bear_resource_describe` follows PHP for inherited methods. An `on*` method the Resource does not
   redeclare is the nearest parent's, with that method's attributes and relations, read up to
@@ -58,7 +56,15 @@ All notable changes to this project will be documented in this file.
   with `qr-graph dump` on the declarations both read. It is a script of the extension, not an MCP tool.
 - The descriptions of `bear_resource_describe`, `bear_resource_attributes`,
   `bear_resource_attribute_index` and `bear_resource_incoming_relations`, `docs/tools.ja.md` and the
-  `bear-semantic` skill describe these fields. An extension older than v0.3.15 does not return them.
+  `bear-semantic` skill describe these fields.
+- Documentation only: rewrite the use case "Trace which children a cached parent depends on"
+  (English and Japanese) for BEAR.QueryRepository 1.21: an embedded child that ran with a body is a dependency of its
+  parent, `#[DependsOn]` is found through `bear_resource_attribute_index` and is not in
+  `bear_resource_incoming_relations`, and what a write or invalidation reaches is computed by the
+  upstream `qr-graph` (`bear/query-repository-graph`), not by BEAR MCP. The attribute lists now
+  include `DependsOn`, `RefreshCache`, `PurgeAll` and `NoHttpCache`, with a note that they are
+  declarations, not effects. The use cases now say that a `src` written as an expression of
+  constants is evaluated, and that a layout's parts are relations with `origin: layout`.
 
 ## [0.12.18] - 2026-12-03
 
