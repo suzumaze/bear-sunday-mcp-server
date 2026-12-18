@@ -113,14 +113,14 @@ bear/resource/attributeIndex
 初期対応attribute:
 
 - `Cacheable`, `CacheableResponse`, `DonutCache`, `HttpCache`, `NoHttpCache`
-- `Purge`, `Refresh`, `RefreshCache`
+- `Purge`, `PurgeAll`, `Refresh`, `RefreshCache`
 - `DependsOn`
 - `Link`, `Embed`
 - `JsonSchema`, `Alps`
 
 生のattribute text全体は返しません。FQNと意味が確定するstatic argumentだけをDTOへ変換します。
 
-返るのは宣言であり、効果ではありません。`DependsOn`、`RefreshCache`、`NoHttpCache`などが
+返るのは宣言であり、効果ではありません。`DependsOn`、`RefreshCache`、`PurgeAll`、`NoHttpCache`などが
 どこに宣言されているかを返し、その宣言が効くかどうかは判断しません。書き込みや無効化が
 どこへ届くかは、上流の`qr-graph`（`bear/query-repository-graph`）が静的に計算します。
 

@@ -143,15 +143,19 @@ ALPS links, and ambiguous conventions are not guessed.
 Ask:
 
 ```text
-Audit App Resources for Cacheable, NoHttpCache, Purge, Refresh, RefreshCache, DependsOn,
-Link, Embed, JsonSchema, and Alps attributes. Separate static arguments from dynamic
+Audit App Resources for Cacheable, NoHttpCache, Purge, PurgeAll, Refresh, RefreshCache,
+DependsOn, Link, Embed, JsonSchema, and Alps attributes. Separate static arguments from dynamic
 expressions and show per-file failures.
 ```
 
 Use `bear_resource_attribute_index` for the bounded workspace view, then
 `bear_resource_attributes` for one Resource. The index has `total`/`truncated` and an
 independent `status` per Resource, so one malformed file does not erase facts from the
-others. Only the documented FQNs are recognized; application PHP is never evaluated.
+others. Only the documented FQNs are recognized; application PHP is never evaluated, and
+only a `src`, `href`, `rel` or `uri` written as an expression of constants is evaluated, from
+source (the argument stays `dynamic` and adds `evaluated`). Each attribute says where it is
+written (`file`, `line`, `declaringClass`); a `#[DependsOn]` on an `onGet()` that the Resource
+overrides has `origin: overridden`. A layout the Resource declares comes back as `layout`.
 These are declarations, not effects: the tools report where `DependsOn`, `RefreshCache`,
 `NoHttpCache` and the other attributes are declared, and do not judge whether a declaration
 takes effect. Both tools return an explicit-only argument policy. An omitted attribute argument does
@@ -317,7 +321,8 @@ of them are cached.
 
 Typical tool sequence:
 
-1. `bear_resource_incoming_relations` for the child (Link/Embed pointing at it)
+1. `bear_resource_incoming_relations` for the child (Link/Embed pointing at it, including the
+   parts a page embeds through its resource layout, which have `origin: layout`)
 2. `bear_resource_attribute_index`, all pages (look for Resources whose
    `#[DependsOn(uri: ...)]` points at the child; the index cannot filter by attribute, so page
    until `truncated` is false; `DependsOn` does not appear in step 1, and step 3 finds it too if
@@ -364,7 +369,9 @@ How to read it:
   level of the body with `#[Embed]` instead.
 - `#[DependsOn(uri: ..., key: ...)]` goes on `onGet()` and declares that a list depends on its
   rows. `key` names the body key that holds the rows. A `#[DependsOn]` on a class is not read in
-  1.21. The index shows where it is declared, on the class or on a method.
+  1.21 or 1.22. The index shows where it is declared, on the class or on a method. A Resource
+  that overrides `onGet()` still has the `#[DependsOn]` of the `onGet()` it overrides, up the
+  parent chain; those come back with `origin: overridden`.
   `bear_resource_incoming_relations` does not count `DependsOn` in `total`, so if you skip
   step 2 or stop while `truncated` is true, the list of parents is a lower bound.
 - The child has declarations too. `#[Link(rel: 'collection', href: ...)]` on a row's `onGet`
@@ -372,8 +379,9 @@ How to read it:
   only on `onPost`, `onPut`, `onPatch` and `onDelete`. A write to a Resource with no cache
   attribute invalidates that Resource's own key.
 - When `unresolvedTotal` is not 0, the project has Link/Embed whose target is an expression,
-  such as `src: self::BASE . '/item'`. Any of them may point at this child, so `total` is a
-  lower bound. Check the source from `expression` and `line` in `unresolved`.
+  such as `src: $base . '/item'`. (A `src` written as an expression of constants, such as
+  `self::BASE . '/item'`, is evaluated and is not in `unresolved`.) Any of them may point at this
+  child, so `total` is a lower bound. Check the source from `expression` and `line` in `unresolved`.
 - The server does not observe cache behavior. Headers added by interceptors or written by a
   parent class's `onGet`, and parts rendered from template helpers, are out of scope; read the
   source for those.
@@ -381,6 +389,8 @@ How to read it:
 What a write or an invalidation actually reaches is not answered by BEAR MCP. Use the upstream
 `qr-graph`. BEAR MCP reports where things are declared; `qr-graph` follows those declarations
 statically to what they reach, including resource layouts (`AbstractResourceLayout`, `EMBED`).
+BEAR MCP lists a layout's parts as relations (`origin: layout`) but does not follow what a write
+reaches through them.
 
 ```bash
 composer require --dev bear/query-repository-graph
