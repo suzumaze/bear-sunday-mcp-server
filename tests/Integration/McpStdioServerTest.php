@@ -217,6 +217,22 @@ final class McpStdioServerTest extends TestCase
             'not decidable statically',
             $toolsByName['bear_resource_follow_links']['description'],
         );
+        self::assertStringContainsString(
+            'methodsIncomplete',
+            $toolsByName['bear_resource_describe']['description'],
+        );
+        self::assertStringContainsString(
+            'origin layout',
+            $toolsByName['bear_resource_describe']['description'],
+        );
+        self::assertStringContainsString(
+            'PurgeAll',
+            $toolsByName['bear_resource_attributes']['description'],
+        );
+        self::assertStringContainsString(
+            'declaringClass',
+            $toolsByName['bear_resource_attribute_index']['description'],
+        );
         self::assertSame(['uri'], $toolsByName['bear_resource_follow_links']['inputSchema']['required']);
         self::assertSame(
             ['default', 'declared'],

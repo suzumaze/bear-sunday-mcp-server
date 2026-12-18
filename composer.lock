@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "44ca5c12884d8b0c773dfe7def3e388f",
+    "content-hash": "a4a3bf5ec4f809c050f986262366969c",
     "packages": [
         {
             "name": "amphp/amp",
@@ -3571,16 +3571,16 @@
         },
         {
             "name": "suzumaze/bear-phpactor-extension",
-            "version": "v0.3.14",
+            "version": "v0.3.15",
             "source": {
                 "type": "git",
                 "url": "https://github.com/suzumaze/bear-phpactor-extension.git",
-                "reference": "f5b496f8cd465d732b5443ca7e241a33159f6c5a"
+                "reference": "db0f4a0876d11263efa3fa39f600fd278486078d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/suzumaze/bear-phpactor-extension/zipball/f5b496f8cd465d732b5443ca7e241a33159f6c5a",
-                "reference": "f5b496f8cd465d732b5443ca7e241a33159f6c5a",
+                "url": "https://api.github.com/repos/suzumaze/bear-phpactor-extension/zipball/db0f4a0876d11263efa3fa39f600fd278486078d",
+                "reference": "db0f4a0876d11263efa3fa39f600fd278486078d",
                 "shasum": ""
             },
             "require": {
@@ -3613,9 +3613,10 @@
             "description": "BEAR.Sunday extension for phpactor",
             "support": {
                 "issues": "https://github.com/suzumaze/bear-phpactor-extension/issues",
-                "source": "https://github.com/suzumaze/bear-phpactor-extension/tree/v0.3.14"
+                "source": "https://github.com/suzumaze/bear-phpactor-extension/tree/v0.3.15"
             },
-            "time": "2026-12-03T04:34:41+00:00"
+            "time": "2026-12-18T01:54:44+00:00",
+            "published-time": "2026-12-18T01:54:48+00:00"
         },
         {
             "name": "symfony/console",
@@ -6549,5 +6550,5 @@
     "platform-overrides": {
         "php": "8.2.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

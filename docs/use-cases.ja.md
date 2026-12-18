@@ -125,6 +125,8 @@ app://self/userを変更する前に、public method、外向きLink/Embed、inc
 
 返されたpathとrangeから、関係するファイルだけを開けます。件数制限された結果には`total`と
 `truncated`があります。`truncated`がtrueなら、返されたpageを全件と判断してはいけません。
+incoming relationの`unresolvedTotal`が0でなければ、行き先が式で書かれたLink/Embedがあり、
+`total`は下限です。
 
 ## 5. Request surfaceを追跡する
 
@@ -148,14 +150,20 @@ ALPS descriptor goArticleを説明してください。
 質問例:
 
 ```text
-App ResourceのCacheable、Purge、Refresh、Link、Embed、JsonSchema、Alps属性を監査し、
-静的引数と動的式を分け、file単位の失敗も表示してください。
+App ResourceのCacheable、NoHttpCache、Purge、PurgeAll、Refresh、RefreshCache、DependsOn、
+Link、Embed、JsonSchema、Alps属性を監査し、静的引数と動的式を分け、file単位の失敗も
+表示してください。
 ```
 
 workspaceのbounded viewには`bear_resource_attribute_index`、単一Resourceの詳細には
 `bear_resource_attributes`を使います。indexには`total`/`truncated`とResourceごとの独立した
 `status`があるため、1つの壊れたfileで他のfactsを失いません。文書化されたFQNだけを認識し、
-application PHPは実行しません。
+application PHPは実行しません。評価するのは、定数の式で書かれた`src`・`href`・`rel`・`uri`だけで、
+sourceから求めます（引数は`dynamic`のままで、`evaluated`が加わります）。属性ごとに書かれた場所
+（`file`・`line`・`declaringClass`）が付き、Resourceが書き直した`onGet()`にある`#[DependsOn]`は
+`origin: overridden`になります。Resourceが宣言したlayoutは`layout`で返ります。
+返るのは宣言であり、効果ではありません。`DependsOn`、`RefreshCache`、`NoHttpCache`などが
+どこに宣言されているかを返し、その宣言が効くかどうかは判断しません。
 両toolは引数policyを`explicit_only`として返します。属性で省略された引数はconstructorにdefaultが
 無いことを意味せず、install済みpackageのdefault値を展開・推測しません。
 
@@ -248,7 +256,138 @@ recordだけを返し、methodは対象外です。index freshnessは`unknown`�
 
 これは規約や解決の誤りを検出します。runtime behaviorを証明するものではありません。
 
-## 12. 結果を安全に解釈する
+## 12. Resourceのbodyのキーと型を調べる
+
+質問例:
+
+```text
+page://self/articleListのテンプレートを書く前に、onGetがbodyに入れるキーと、それぞれの型を教えてください。
+```
+
+代表的なtool sequence:
+
+1. `bear_resource_describe`
+2. 必要なら、`inferredTypes`の`classes`に出たEntityを開く
+
+BEAR.Kataでの結果（一部の項目を省略）:
+
+```json
+"responseBody": {
+  "status": "ok",
+  "names": ["articles", "author", "category", "filter", "hasNext", "page", "perPage", "tag"],
+  "declaredVariant": 0,
+  "inferredTypes": {
+    "source": "phpactor",
+    "items": [
+      {"name": "articles", "type": "array<int,BEAR\\Kata\\Entity\\Article>", "kind": "array",
+       "classes": ["BEAR\\Kata\\Entity\\Article"]},
+      {"name": "author", "type": "null|BEAR\\Kata\\Entity\\Author", "kind": "object",
+       "classes": ["BEAR\\Kata\\Entity\\Author"]},
+      {"name": "hasNext", "type": "bool", "kind": "scalar", "classes": []}
+    ]
+  }
+}
+```
+
+読み方:
+
+- `names`は、sourceから証明できたキーだけです。証明できないmethodは`status: unsupported`と`reason`を
+  返します。BEAR.Kataでは61 methodのうち39が`ok`、22が`unsupported`でした。`unsupported`なら
+  sourceを読みます。
+- `inferredTypes`はPhpactorの型推論で、証明ではありません。`classes`に出たEntityを開けば、
+  templateで使えるpropertyが分かります。
+- `declaredVariant`は、classのdocblockにある`@property array{...} $body`宣言のうち、証明できたキーに
+  合う形の番号です。`none`なら、docblockが古い可能性があります。
+- `#[Embed]`で入るキーは、methodが`$this->body`を丸ごと置き換えると消えます。そうした箇所は
+  `embedReplacements`に行番号付きで出ます。
+
+## 13. キャッシュされる親が、どの子に頼っているかをたどる
+
+質問例:
+
+```text
+app://self/cache/authorを変更します。これを埋め込んだりリンクしたりしている親と、
+そのうちキャッシュされるものを洗い出してください。
+```
+
+代表的なtool sequence:
+
+1. 子に対する`bear_resource_incoming_relations`（子を指すLink/Embed。ページがresource layoutで
+   埋め込む部品も入り、`origin: layout`が付く）
+2. `bear_resource_attribute_index`の全ページ（`#[DependsOn(uri: ...)]`が子を指すResourceを探す。
+   attributeでの絞り込みはないので、`truncated`がfalseになるまでページを送る。`DependsOn`は
+   手順1に出ない。`uri`が1つの文字列リテラルなら、手順3でも見つかる）
+3. 子に対する`bear_resource_references`（1つの文字列リテラルで書かれたURI）
+4. 見つかった親ごとの`bear_resource_attributes`（`#[Cacheable]`などのcache属性）
+5. 子自身の`bear_resource_attributes`（`onGet`の`#[Link(rel: 'collection')]`、書き込みmethodの
+   `#[Purge]`、`#[Refresh]`、`#[RefreshCache]`）
+6. 親ごとの`bear_resource_describe`の`referencesOut`（`$this->resource->get()`などの直接呼び出し）
+
+BEAR.Kataでの結果（一部の項目を省略）:
+
+```json
+{
+  "items": [
+    {"kind": "embed", "rel": "author", "sourceUri": "app://self/cache/authorProfile",
+     "targetUri": "app://self/cache/author", "sourcePath": "src/Resource/App/Cache/AuthorProfile.php",
+     "line": 38}
+  ],
+  "total": 1,
+  "truncated": false,
+  "unresolved": [],
+  "unresolvedTotal": 0
+}
+```
+
+親の`app://self/cache/authorProfile`には、classに`#[Cacheable]`があります。
+
+読み方:
+
+- Embed、`#[DependsOn]`、Resource clientによる直接呼び出しは、別々の答えとして返ります。
+  返るのは、どこに何が宣言されているかです。子の変更が親のcacheへ届くかどうかは、ライブラリの
+  規則で決まります。BEAR MCPは、宣言が効くかどうかを判断しません。直接呼び出しは、親の
+  `referencesOut`を見て、sourceで確かめます。
+- BEAR.QueryRepository 1.21以降では、`#[Embed]`した子が本文つきで実行されると、子に`#[Cacheable]`、
+  ETag、Surrogate-Keyがなくても、親の依存になります。子のタグは親の保存タグとSurrogate-Keyに
+  入るので、子への書き込みで親が無効になります。`#[CacheableResponse]`や`#[DonutCache]`の
+  ページにあるdonut holeは、保存されるときに本文がないので、この規則では依存になりません。
+  1.21より前では、この規則が成り立つとは限りません。`composer.lock`で版を確かめます。
+- テンプレートの中から`CacheDependencyInterface::depends()`を呼んでも、1.21以降は、
+  `#[CacheableResponse]`や`#[DonutCache]`のページの保存済みtemplateにタグが付きません。
+  そうした部品は、本文の最上位で`#[Embed]`します。
+- `#[DependsOn(uri: ..., key: ...)]`は、`onGet()`に付けて、一覧が行に頼ることを宣言します。
+  `key`は、行が入る本文のキーです。classに付けた`#[DependsOn]`は、1.21・1.22では読まれません。
+  indexには、classかmethodかという宣言の場所が出ます。Resourceが`onGet()`を書き直していても、親をたどって
+  書き直した`onGet()`の`#[DependsOn]`は集めます。それは`origin: overridden`で返ります。`bear_resource_incoming_relations`の
+  `total`には`DependsOn`が入りません。手順2を省くか、`truncated`がtrueのまま止めると、親の一覧は下限です。
+- 子の側にも宣言があります。行の`onGet`にある`#[Link(rel: 'collection', href: ...)]`は、行への
+  書き込みで一覧を消します。`#[Purge]`、`#[Refresh]`、`#[RefreshCache]`は、`onPost`、`onPut`、
+  `onPatch`、`onDelete`でだけ働きます。cache属性のないResourceへの書き込みは、そのResource自身の
+  キーを無効にします。
+- `unresolvedTotal`が0でなければ、行き先が式で書かれたLink/Embed（例:
+  `src: $base . '/item'`）がprojectにあります。定数の式（`self::BASE . '/item'`など）で書かれた`src`は
+  評価されるので、`unresolved`には入りません。そのどれかがこの子を指しているかもしれないので、
+  `total`は下限です。`unresolved`の`expression`と`line`から、sourceを確かめます。
+- MCPはcacheの実際の動きを観測しません。interceptorが足すheader、親classの`onGet`が書くheader、
+  template helperから描画する部品は対象外なので、sourceを読みます。
+
+書き込みや無効化が実際にどこへ届くかは、BEAR MCPでは出しません。上流の`qr-graph`で計算します。
+BEAR MCPは宣言の場所を返し、`qr-graph`はその宣言から届く先を静的にたどります。resource layout
+（`AbstractResourceLayout`のEMBED）も含みます。BEAR MCPはlayoutの部品をrelation（`origin: layout`）として
+並べますが、書き込みがそこを通って届く先はたどりません。
+
+```bash
+composer require --dev bear/query-repository-graph
+vendor/bin/qr-graph impact app://self/cache/author --json
+```
+
+書き込みmethodを指定するときは、`--method=onPut`を付けます。`dump`と`snapshot`もあります。
+projectが`qr-graph.snapshot.txt`をcommitしているなら、それを読んでも構いません。`qr-graph`は
+classをアプリのautoloaderで読み込みます。BEAR MCPは`qr-graph`を実行しません。詳しくは
+[BEAR.QueryRepositoryGraphのREADME](https://github.com/bearsunday/BEAR.QueryRepositoryGraph)を
+見てください。
+
+## 14. 結果を安全に解釈する
 
 すべてのBEAR Semantic API resultは同じenvelopeを保ちます。
 
@@ -269,6 +408,8 @@ recordだけを返し、methodは対象外です。index freshnessは`unknown`�
 - `candidates`は推測で1件を選ばず、件数制限された候補を保持します。
 - `provenance`は結果の根拠となった保存済みworkspace fileとrangeを示します。
 - pathはworkspace相対です。固定されたrootの外にあるファイルは公開しません。
+- sourceから読めなかったものは、黙って落とさず`unresolved`などで返します。例えば、行き先が式で
+  書かれたLink/Embedは`relationsOutCoverage.unresolved`に式と行番号付きで入ります。
 
 空配列が常に「その概念は存在しない」を意味するとは限りません。結論を出す前に`status`、
 capabilities、`available`、`truncated`を確認します。

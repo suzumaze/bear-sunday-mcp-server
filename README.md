@@ -80,7 +80,7 @@ for task-oriented workflows.
 - Git (the install applies small patches to the bundled Phpactor; see `patches/`)
 
 The standard installation bundles Phpactor 2026.07.22.0 and
-`suzumaze/bear-phpactor-extension` in the `^0.3.14` range. If you override `--phpactor`
+`suzumaze/bear-phpactor-extension` in the `^0.3.15` range. If you override `--phpactor`
 with an older compatible installation, each MCP tool checks that its backing semantic
 request is advertised; an unavailable request returns `unsupported` without being sent.
 
@@ -303,9 +303,9 @@ The complete Japanese reference is available in [MCPツール一覧](docs/tools.
 | `bear_attribute_catalog` | `bear/attribute/catalog` | Attribute definitions, targets, constructor signatures, docs, and optional context-specific AOP condition references |
 | `bear_aop_applications` | `bear/aop/applications` | Source-matched Resource methods and interceptor order for an explicit context; no runtime weaving claim |
 | `bear_resource_list` | `bear/resource/list` | Deterministic paginated Resource URI inventory with scheme and prefix filters |
-| `bear_resource_describe` | `bear/resource/describe` | Resource methods with top-level body key names when the source proves them (early-exit guards allowed), the body shape the class docblock declares and which variant the proven names fit, Phpactor's inferred type of each value with the classes inside it, Link/Embed relations, templates, and schemas |
-| `bear_resource_attributes` | `bear/resource/attributes` | Allowlisted class/method attributes with explicit source arguments and dynamic markers; constructor defaults are not expanded |
-| `bear_resource_attribute_index` | `bear/resource/attributeIndex` | Paginated workspace attribute facts with per-Resource status and explicit-only argument policy |
+| `bear_resource_describe` | `bear/resource/describe` | Resource methods (an `on*` method the Resource does not redeclare is its nearest parent's, with `methodsIncomplete` saying why a parent or trait could not be read) with top-level body key names when the source proves them (early-exit guards allowed), the body shape the class docblock declares and which variant the proven names fit, Phpactor's inferred type of each value with the classes inside it, Link/Embed relations (a `src`, `href` or `rel` written as an expression of constants is evaluated; a layout's parts have `origin: layout`), each with the file, line and declaring class that write it, templates, and schemas |
+| `bear_resource_attributes` | `bear/resource/attributes` | Allowlisted class/method attributes (including `NoHttpCache`, `RefreshCache`, `DependsOn` and `PurgeAll`) with explicit source arguments, dynamic markers (and the `evaluated` value of a URI written as an expression of constants), and the file, line and declaring class of each; the Resource's layout; constructor defaults are not expanded |
+| `bear_resource_attribute_index` | `bear/resource/attributeIndex` | Paginated workspace attribute facts with per-Resource status, the Resource's layout without its parts, and explicit-only argument policy |
 | `bear_contract_compare` | `bear/contract/compare` | Exact name presence across Resource request parameters, JSON Schema, and ALPS; no type/meaning claim |
 | `bear_schema_lookup` | `bear/schema/describeForResource` | Bounded request/response Schema facts without raw JSON |
 | `bear_route_lookup` | `bear/route/resolve` | Explicit Aura Router route name to Page Resource |
@@ -314,7 +314,7 @@ The complete Japanese reference is available in [MCPツール一覧](docs/tools.
 | `bear_template_for_resource` | `bear/template/forResource` | Convention-based Twig or Qiq template; missing templates have no success `data` and retain resolved Resource and searched paths in `partial` |
 | `bear_alps_descriptor_lookup` | `bear/alps/describeDescriptor` | ALPS descriptor facts and explicit local relationships |
 | `bear_resource_references` | `bear/resource/references` | Static Resource URI and Route references with bounded source ranges (one string literal only, not URIs built from constants) |
-| `bear_resource_incoming_relations` | `bear/resource/incomingRelations` | Link/Embed relations targeting a Resource URI, plus `unresolved` Link/Embed targets that are not literal URIs and may point here |
+| `bear_resource_incoming_relations` | `bear/resource/incomingRelations` | Link/Embed relations targeting a Resource URI, including the parts of a layout (`origin: layout`), plus `unresolved` Link/Embed targets that cannot be read and may point here |
 | `bear_resource_follow_links` | `bear/resource/followLinks` | A `#link=` URI chain followed from source without running the application: per hop the `#[Link]` used (file and line), where the request lands, and where the chain breaks, under both BEAR.Resource's `Linker` and BEAR.DevTools' `DeclaredMethodLinker`. Needs an extension that advertises `resourceLinkChain`; an older one answers `unsupported` |
 | `lsp_definition` | `textDocument/definition` | Definition locations at a saved workspace position |
 | `lsp_type_definition` | `textDocument/typeDefinition` | Type-definition locations, including Resource convention JSON Schemas |
@@ -496,7 +496,7 @@ mistaken for exhaustive absence.
 
 These tools require an engine advertising their corresponding requests:
 `bear/app/contexts`, `bear/di/bindingLookup`, `bear/di/moduleGraph`,
-`bear/attribute/catalog`, and `bear/aop/applications`. The bundled extension v0.3.14 provides
+`bear/attribute/catalog`, and `bear/aop/applications`. The bundled extension v0.3.15 provides
 these requests. An older or otherwise incompatible engine returns `unsupported` instead of
 fabricating a result. The matching extension checkout is tested with:
 

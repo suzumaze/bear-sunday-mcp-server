@@ -117,7 +117,8 @@ Typical tool sequence:
 
 Use the returned paths and ranges to open only the relevant files. A bounded result reports
 `total` and `truncated`; do not treat the returned page as the complete set when
-`truncated` is true.
+`truncated` is true. When an incoming relation result has a non-zero `unresolvedTotal`, some
+Link/Embed targets are expressions and `total` is a lower bound.
 
 ## 5. Trace a request surface
 
@@ -142,15 +143,22 @@ ALPS links, and ambiguous conventions are not guessed.
 Ask:
 
 ```text
-Audit App Resources for Cacheable, Purge, Refresh, Link, Embed, JsonSchema, and Alps
-attributes. Separate static arguments from dynamic expressions and show per-file failures.
+Audit App Resources for Cacheable, NoHttpCache, Purge, PurgeAll, Refresh, RefreshCache,
+DependsOn, Link, Embed, JsonSchema, and Alps attributes. Separate static arguments from dynamic
+expressions and show per-file failures.
 ```
 
 Use `bear_resource_attribute_index` for the bounded workspace view, then
 `bear_resource_attributes` for one Resource. The index has `total`/`truncated` and an
 independent `status` per Resource, so one malformed file does not erase facts from the
-others. Only the documented FQNs are recognized; application PHP is never evaluated.
-Both tools return an explicit-only argument policy. An omitted attribute argument does
+others. Only the documented FQNs are recognized; application PHP is never evaluated, and
+only a `src`, `href`, `rel` or `uri` written as an expression of constants is evaluated, from
+source (the argument stays `dynamic` and adds `evaluated`). Each attribute says where it is
+written (`file`, `line`, `declaringClass`); a `#[DependsOn]` on an `onGet()` that the Resource
+overrides has `origin: overridden`. A layout the Resource declares comes back as `layout`.
+These are declarations, not effects: the tools report where `DependsOn`, `RefreshCache`,
+`NoHttpCache` and the other attributes are declared, and do not judge whether a declaration
+takes effect. Both tools return an explicit-only argument policy. An omitted attribute argument does
 not mean that the constructor has no default, and installed-package defaults are not
 expanded or guessed.
 
@@ -256,7 +264,145 @@ same semantic layer used by the IDE:
 
 This catches convention and resolution mistakes. It does not prove runtime behavior.
 
-## 12. Interpret results safely
+## 12. Inspect the keys and types a Resource puts in its body
+
+Ask:
+
+```text
+Before I write the template for page://self/articleList, list the keys onGet puts in the
+body and the type of each.
+```
+
+Typical tool sequence:
+
+1. `bear_resource_describe`
+2. If needed, open the entities listed in `classes` of `inferredTypes`
+
+Result on BEAR.Kata (some items left out):
+
+```json
+"responseBody": {
+  "status": "ok",
+  "names": ["articles", "author", "category", "filter", "hasNext", "page", "perPage", "tag"],
+  "declaredVariant": 0,
+  "inferredTypes": {
+    "source": "phpactor",
+    "items": [
+      {"name": "articles", "type": "array<int,BEAR\\Kata\\Entity\\Article>", "kind": "array",
+       "classes": ["BEAR\\Kata\\Entity\\Article"]},
+      {"name": "author", "type": "null|BEAR\\Kata\\Entity\\Author", "kind": "object",
+       "classes": ["BEAR\\Kata\\Entity\\Author"]},
+      {"name": "hasNext", "type": "bool", "kind": "scalar", "classes": []}
+    ]
+  }
+}
+```
+
+How to read it:
+
+- `names` holds only the keys the source proves. A method the source cannot prove returns
+  `status: unsupported` with a `reason`. On BEAR.Kata, 39 of 61 methods are `ok` and 22 are
+  `unsupported`; read the source for those.
+- `inferredTypes` is Phpactor's inference, not proof. Open the entities in `classes` to see the
+  properties a template can use.
+- `declaredVariant` is the index of the shape in the class docblock's `@property array{...} $body`
+  that fits the proven keys. `none` means the docblock may be out of date.
+- Keys set by `#[Embed]` are lost when the method replaces `$this->body` as a whole. Such
+  assignments are listed in `embedReplacements` with their line.
+
+## 13. Trace which children a cached parent depends on
+
+Ask:
+
+```text
+I am changing app://self/cache/author. List the parents that embed or link to it, and which
+of them are cached.
+```
+
+Typical tool sequence:
+
+1. `bear_resource_incoming_relations` for the child (Link/Embed pointing at it, including the
+   parts a page embeds through its resource layout, which have `origin: layout`)
+2. `bear_resource_attribute_index`, all pages (look for Resources whose
+   `#[DependsOn(uri: ...)]` points at the child; the index cannot filter by attribute, so page
+   until `truncated` is false; `DependsOn` does not appear in step 1, and step 3 finds it too if
+   its `uri` is one string literal)
+3. `bear_resource_references` for the child (URIs written as one string literal)
+4. `bear_resource_attributes` for each parent found (cache attributes such as `#[Cacheable]`)
+5. `bear_resource_attributes` for the child itself (`#[Link(rel: 'collection')]` on `onGet`;
+   `#[Purge]`, `#[Refresh]` and `#[RefreshCache]` on its write methods)
+6. `referencesOut` of `bear_resource_describe` for each parent (direct calls such as
+   `$this->resource->get()`)
+
+Result on BEAR.Kata (some items left out):
+
+```json
+{
+  "items": [
+    {"kind": "embed", "rel": "author", "sourceUri": "app://self/cache/authorProfile",
+     "targetUri": "app://self/cache/author", "sourcePath": "src/Resource/App/Cache/AuthorProfile.php",
+     "line": 38}
+  ],
+  "total": 1,
+  "truncated": false,
+  "unresolved": [],
+  "unresolvedTotal": 0
+}
+```
+
+The parent `app://self/cache/authorProfile` has `#[Cacheable]` on its class.
+
+How to read it:
+
+- Embed, `#[DependsOn]` and direct Resource client calls come back as separate answers. What
+  comes back is what is declared where. Whether a child's change reaches the parent's cache is
+  decided by the library's rules, and the server does not judge whether a declaration takes
+  effect. For a direct call, look at the parent's `referencesOut` and check the source.
+- In BEAR.QueryRepository 1.21 and later, an embedded (`#[Embed]`) child that ran with a body
+  is a dependency of its parent, even without `#[Cacheable]`, an ETag or a Surrogate-Key on the
+  child. The child's tags go into the parent's stored tags and Surrogate-Key, so a write to the
+  child invalidates the parent. A donut hole on a `#[CacheableResponse]` or `#[DonutCache]`
+  page has no body when it is stored, so this rule does not make it a dependency. Before 1.21
+  the rule may not hold; check the installed version in `composer.lock`.
+- As of 1.21, calling `CacheDependencyInterface::depends()` from a template no longer tags the stored
+  template on `#[CacheableResponse]` and `#[DonutCache]` pages. Embed such parts at the top
+  level of the body with `#[Embed]` instead.
+- `#[DependsOn(uri: ..., key: ...)]` goes on `onGet()` and declares that a list depends on its
+  rows. `key` names the body key that holds the rows. A `#[DependsOn]` on a class is not read in
+  1.21 or 1.22. The index shows where it is declared, on the class or on a method. A Resource
+  that overrides `onGet()` still has the `#[DependsOn]` of the `onGet()` it overrides, up the
+  parent chain; those come back with `origin: overridden`.
+  `bear_resource_incoming_relations` does not count `DependsOn` in `total`, so if you skip
+  step 2 or stop while `truncated` is true, the list of parents is a lower bound.
+- The child has declarations too. `#[Link(rel: 'collection', href: ...)]` on a row's `onGet`
+  purges the list when the row is written. `#[Purge]`, `#[Refresh]` and `#[RefreshCache]` act
+  only on `onPost`, `onPut`, `onPatch` and `onDelete`. A write to a Resource with no cache
+  attribute invalidates that Resource's own key.
+- When `unresolvedTotal` is not 0, the project has Link/Embed whose target is an expression,
+  such as `src: $base . '/item'`. (A `src` written as an expression of constants, such as
+  `self::BASE . '/item'`, is evaluated and is not in `unresolved`.) Any of them may point at this
+  child, so `total` is a lower bound. Check the source from `expression` and `line` in `unresolved`.
+- The server does not observe cache behavior. Headers added by interceptors or written by a
+  parent class's `onGet`, and parts rendered from template helpers, are out of scope; read the
+  source for those.
+
+What a write or an invalidation actually reaches is not answered by BEAR MCP. Use the upstream
+`qr-graph`. BEAR MCP reports where things are declared; `qr-graph` follows those declarations
+statically to what they reach, including resource layouts (`AbstractResourceLayout`, `EMBED`).
+BEAR MCP lists a layout's parts as relations (`origin: layout`) but does not follow what a write
+reaches through them.
+
+```bash
+composer require --dev bear/query-repository-graph
+vendor/bin/qr-graph impact app://self/cache/author --json
+```
+
+Add `--method=onPut` to name a write method. `dump` and `snapshot` are also available. If the
+project commits a `qr-graph.snapshot.txt`, you can read that instead. `qr-graph` loads classes
+through the application's autoloader. BEAR MCP does not run `qr-graph`. See the
+[BEAR.QueryRepositoryGraph README](https://github.com/bearsunday/BEAR.QueryRepositoryGraph).
+
+## 14. Interpret results safely
 
 Every BEAR Semantic API result preserves the same envelope:
 
@@ -278,6 +424,9 @@ Every BEAR Semantic API result preserves the same envelope:
 - `candidates` preserves bounded alternatives instead of selecting one by guesswork.
 - `provenance` identifies saved workspace files and ranges that support the result.
 - Paths are workspace-relative. The adapter does not expose files outside its fixed root.
+- What the source cannot settle is reported, not dropped. For example, a Link/Embed whose
+  target is an expression is listed in `relationsOutCoverage.unresolved` with the expression and
+  the line.
 
 An empty list is not always equivalent to "the concept does not exist." Check `status`,
 capabilities, `available`, and `truncated` before drawing a conclusion.
