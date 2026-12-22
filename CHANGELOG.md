@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- `bear_resource_attributes`, `bear_resource_references`, `bear_resource_incoming_relations`,
+  `bear_resource_follow_links` and `bear_template_for_resource` accept `applicationContext`. These and the tools that
+  already accepted it with a Resource URI (`bear_resource_describe`, `bear_schema_lookup`, `bear_contract_compare`) then
+  report in `coverage.uriResolution` whether that context finds Resources by BEAR's own rule. When the application binds
+  its own rule, the answer is `application_defined` with the file and line; that PHP is not run or imitated, so the
+  Resource found is an estimate. Answers without a context do not change. Needs an extension that advertises
+  `uriResolutionContext`; the five tools answer `unsupported` to a context otherwise.
+
 ## [0.12.19] - 2026-12-18
 
 - Bundles BEAR extension v0.3.15, which reads Resources the way PHP and BEAR.QueryRepository 1.21 see them.

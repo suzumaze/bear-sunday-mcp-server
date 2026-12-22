@@ -479,6 +479,49 @@ final class SemanticToolsTest extends TestCase
         );
     }
 
+    public function testAContextIsSentWithAResourceUriOnlyWhenGiven(): void
+    {
+        $client = new InMemoryLspClient(static fn (string $method, array $params): array =>
+            $method === 'bear/project/info' ? self::projectInfoResult() : self::ok($params));
+        foreach (self::uriTools(new SemanticTools($client)) as $name => $call) {
+            self::assertArrayNotHasKey('applicationContext', $call(null)['data'], $name);
+            self::assertSame('prod-app', $call('prod-app')['data']['applicationContext'], $name);
+        }
+    }
+
+    public function testAContextIsRefusedByAnExtensionThatWouldIgnoreIt(): void
+    {
+        $client = new InMemoryLspClient(static function (string $method, array $params): array {
+            $info = self::projectInfoResult();
+            $info['data']['capabilities'] = ['resourceLinkChain'];
+
+            return $method === 'bear/project/info' ? $info : self::ok($params);
+        });
+        foreach (self::uriTools(new SemanticTools($client)) as $name => $call) {
+            self::assertSame('ok', $call(null)['status'], $name);
+            self::assertSame('semantic_capability_unavailable', $call('prod-app')['error']['code'], $name);
+        }
+    }
+
+    /** @return array<string, \Closure(string|null): array<string, mixed>> */
+    private static function uriTools(SemanticTools $tools): array
+    {
+        $uri = 'page://self/example';
+
+        return [
+            'attributes' => static fn (?string $context): array
+                => $tools->resourceAttributes($uri, applicationContext: $context),
+            'references' => static fn (?string $context): array
+                => $tools->resourceReferences($uri, applicationContext: $context),
+            'incomingRelations' => static fn (?string $context): array
+                => $tools->resourceIncomingRelations($uri, applicationContext: $context),
+            'template' => static fn (?string $context): array
+                => $tools->templateForResource($uri, 'qiq', applicationContext: $context),
+            'followLinks' => static fn (?string $context): array
+                => $tools->resourceFollowLinks($uri . '#link=self:next', applicationContext: $context),
+        ];
+    }
+
     public function testMapsFollowLinksAndSendsLinkerOnlyWhenGiven(): void
     {
         $client = new InMemoryLspClient(static function (string $method, array $params): array {
@@ -779,7 +822,12 @@ final class SemanticToolsTest extends TestCase
                 'bear/alps/describeDescriptor',
             ],
             'workspaceName' => 'fixture',
-            'capabilities' => ['contextScopedDiAopInventory', 'diModuleGraph', 'resourceLinkChain'],
+            'capabilities' => [
+                'contextScopedDiAopInventory',
+                'diModuleGraph',
+                'resourceLinkChain',
+                'uriResolutionContext',
+            ],
         ]);
     }
 

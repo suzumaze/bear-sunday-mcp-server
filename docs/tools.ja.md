@@ -105,6 +105,20 @@ PSR-4（一致するprefixを長い順にすべて試す）と、Composerが作�
 `classAttributesNotRead`に並び、「layoutではない」とは扱いません。`layout`が返るのは宣言であり、書き込みや無効化が
 どこへ届くかは、上流の`qr-graph`（`bear/query-repository-graph`）が静的に計算します。BEAR MCPは計算しません。
 
+Resource URIを受け取る道具（`bear_resource_describe`・`bear_resource_attributes`・`bear_resource_references`・
+`bear_resource_incoming_relations`・`bear_resource_follow_links`・`bear_template_for_resource`・`bear_schema_lookup`・
+`bear_contract_compare`）は、BEARのクラスの規約でResourceを探します。`applicationContext`を渡すと、そのcontextでも同じ
+決まりが使われるかを`coverage.uriResolution`で知らせます。見つかるResourceは変わりません。
+
+| `status` | 意味 |
+|---|---|
+| `standard` | BEARの決まりのまま。URIどおりのクラスだけが見つかるので、`resolvedVia: heuristic`のResourceは、そのURIでは見つからない |
+| `application_defined` | アプリがURIの決まりを差し替えている。場所は`replacedBy[]`の`path`と`line`。そのPHPは実行も再現もしないので、答え（`not_found`も）は推定 |
+| `unknown` | 読み取れない。理由は`reason` |
+
+`provisional: true`は、読めなかったmoduleがあり、差し替えを見落としている可能性があることを示します。この知らせを出せない
+古い拡張では、`unsupported`を返します（以前から`applicationContext`を受け取る`describe`・`schema`・`contract`は、知らせが付かないだけです）。
+
 `bear_resource_follow_links`は、`page://self/#link=self:goContactForm,self:doSubmitContact{?form*}`のような
 `#link=`の連鎖を、アプリを動かさずにたどります。ストーリーやlinkのURIをテストの前に確かめるとき、hopごとにどの
 `#[Link]`が使われるかを知りたいとき、連鎖がどこで切れるかを知りたいときに使います。URIは、コードやテストに書かれた

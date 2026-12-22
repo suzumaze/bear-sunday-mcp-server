@@ -491,6 +491,14 @@ project diagnostics accept an optional `applicationContext`. Explicit schema fil
 use source-composed directory bindings. Without a context, competing configurations
 stay candidates; unresolved settings do not silently select conventional files.
 Read `directorySelection` and diagnostic `skippedChecks` before interpreting absence.
+
+The tools that take a Resource URI (`bear_resource_describe`, `bear_resource_attributes`,
+`bear_resource_references`, `bear_resource_incoming_relations`, `bear_resource_follow_links`,
+`bear_template_for_resource`, `bear_schema_lookup` and `bear_contract_compare`) find the Resource by BEAR's
+class convention. With `applicationContext`, `coverage.uriResolution` says whether that context does the same.
+`application_defined` means the application binds its own URI rule in PHP. The server does not run or imitate
+that PHP; it gives the file and line of the binding, and the Resource it found is an estimate.
+
 SQL misses similarly report `coverage.suggestionScan` so a bounded search is not
 mistaken for exhaustive absence.
 
