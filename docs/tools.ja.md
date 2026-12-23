@@ -214,7 +214,7 @@ server起動時のworkspaceを起点に解決されます。git worktreeや別�
 
 ## 安全境界
 
-全32 toolはread-onlyです。MCP serverは次の操作を行いません。
+全33 toolはread-onlyです。MCP serverは次の操作を行いません。
 
 - BEAR applicationや任意PHPの実行
 - templateのrender

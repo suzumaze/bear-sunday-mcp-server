@@ -68,9 +68,10 @@ constant records, not methods, and does not claim that its index is current.
 
 See [Project status](docs/project-status.md) ([日本語](docs/project-status.ja.md)) for the
 implemented boundary, real-workspace verification evidence, and deferred experiments.
-See the [tool table below](#tools) ([日本語の全32ツール一覧](docs/tools.ja.md)) for the
+See the [tool table below](#tools) ([日本語の全33ツール一覧](docs/tools.ja.md)) for the
 complete inventory, and [Use cases](docs/use-cases.md) ([日本語](docs/use-cases.ja.md))
-for task-oriented workflows.
+for task-oriented workflows. [Choosing between three tools](docs/choosing-a-tool.md)
+([日本語](docs/choosing-a-tool.ja.md)) says when to use `qr-graph` or the Semantic Log instead.
 
 ## Requirements
 
