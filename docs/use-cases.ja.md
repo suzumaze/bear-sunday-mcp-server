@@ -420,9 +420,9 @@ BEAR.Kataでの結果（`walks.default`の`hops`と`end`。一部の項目を省
 
 - `walks.default`はBEAR.Resourceの`Linker`、`walks.declared`はストーリーテストが使うLinkerのたどり方です。
   結果が分かれるときは、最初に分かれるhopが`divergesAt`に出ます。
-- `unresolved_href`は「切れている」ではなく「行き先をソースから決められなかった」です。今の版では、
-  `app://self/author?id={authorId}`のように`{authorId}`をqueryの値に書いた`href`も、`reason: template_in_path`で
-  止まります。実際にはたどれることがあるので、このときは動かして確かめます。
+- `unresolved_href`は「切れている」ではなく「行き先をソースから決められなかった」です。`href`が文字列で書かれていない
+  ときや、`app://self/author/{id}`のようにpathに変数があるときに止まります。`app://self/author?id={authorId}`のように
+  変数がqueryの値だけなら、最後までたどれます。
 - `needs_runtime`と`ambiguous`も、ソースだけでは決まらないという意味です。
 - 実際にどうたどったかは、[意味ログ](choosing-a-tool.ja.md)で見ます。
 

@@ -131,7 +131,7 @@ Resource URIを受け取る道具（`bear_resource_describe`・`bear_resource_at
 `divergesAt`は、2つが最初に分かれるhopの番号です（rootのリクエストの時点で違うときは`-1`）。2つが同じなら、項目ごと返りません。
 
 hopの`status`は、`ok`のほか、`missing_rel`・`unresolved_href`・`no_method`・`redirect_without_location`・
-`redirects_again`（ここで切れる）、`not_followed`（`crawl`）、`needs_runtime`、`not_reached`（手前で止まった）です。
+`redirects_again`（ここで止まる。`unresolved_href`は、行き先をソースから決められないという意味で、実行時にはたどれることがある）、`not_followed`（`crawl`）、`needs_runtime`、`not_reached`（手前で止まった）です。
 `needs_runtime`と、`end.status`の`ambiguous`は、ソースだけでは決められないという意味で、候補を並べて1つに決めません。
 `inferred: "next_rel"`は推測です。候補が複数あり、次のrelを宣言しているものが1つだけだったのでそれを選んだもので、
 実行時には別の候補になることがあります。`resourceLinkChain`を知らせない古い拡張では`unsupported`を返します。

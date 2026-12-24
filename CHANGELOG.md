@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.12.20] - 2026-12-24
+
+- Bundles BEAR extension v0.3.16. `bear_resource_describe` is fast from the second call on in applications with more
+  than 2,000 PHP files, and with `applicationContext` it finds the Qiq template through that context alone.
+- `bear_resource_follow_links` follows an `href` with a variable in its query value, such as
+  `app://self/author?id={authorId}`. It stopped there with `unresolved_href` before. A variable in the path still stops.
 - `bear_resource_attributes`, `bear_resource_references`, `bear_resource_incoming_relations`,
   `bear_resource_follow_links` and `bear_template_for_resource` accept `applicationContext`. These and the tools that
   already accepted it with a Resource URI (`bear_resource_describe`, `bear_schema_lookup`, `bear_contract_compare`) then

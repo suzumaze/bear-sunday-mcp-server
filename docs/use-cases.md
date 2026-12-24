@@ -435,9 +435,9 @@ How to read it:
 
 - `walks.default` follows BEAR.Resource's `Linker`; `walks.declared` follows the linker that story tests use. When they
   differ, `divergesAt` is the first hop where they do.
-- `unresolved_href` means "the target could not be settled from the source", not "the chain is broken". In the current version
-  an `href` with a variable as a query value, such as `app://self/author?id={authorId}`, also stops with
-  `reason: template_in_path`. It may well work at runtime, so run it to find out.
+- `unresolved_href` means "the target could not be settled from the source", not "the chain is broken". The walk stops there
+  when the `href` is not written as a string, or has a variable in its path, such as `app://self/author/{id}`. A variable that
+  is only a query value, such as `app://self/author?id={authorId}`, is followed.
 - `needs_runtime` and `ambiguous` also mean that the source alone does not settle it.
 - To see how a chain was really followed, use the [Semantic Log](choosing-a-tool.md).
 
