@@ -3,7 +3,8 @@
 The BEAR.Sunday MCP server gives an AI client structured facts about one saved
 workspace. It complements text search: use semantic tools first for supported BEAR
 concepts, then inspect the returned files or fall back to search for code outside the
-semantic model.
+semantic model. For when to use `qr-graph` or the Semantic Log instead, see
+[Choosing between three tools](choosing-a-tool.md).
 
 ## Why this is different from grep
 
@@ -402,7 +403,45 @@ project commits a `qr-graph.snapshot.txt`, you can read that instead. `qr-graph`
 through the application's autoloader. BEAR MCP does not run `qr-graph`. See the
 [BEAR.QueryRepositoryGraph README](https://github.com/bearsunday/BEAR.QueryRepositoryGraph).
 
-## 14. Interpret results safely
+## 14. Follow a `#link=` URI before running the test
+
+Ask:
+
+```text
+Can app://self/category?id=1#link=self:goCategoryList,self:goAuthor be followed to the end?
+If it breaks, tell me where, and which rels are available there.
+```
+
+Pass the URI to `bear_resource_follow_links` as it is written.
+
+Result on BEAR.Kata (`hops` and `end` of `walks.default`, some members omitted):
+
+```json
+{
+  "hops": [
+    {"index": 0, "rel": "goCategoryList", "status": "ok",
+     "link": {"file": "src/Resource/App/Category.php", "line": 29, "href": "app://self/categories"}},
+    {"index": 1, "rel": "goAuthor", "status": "missing_rel", "declaredRels": ["goCategory"]}
+  ],
+  "end": {"status": "stopped", "stoppedAt": 1, "reason": "missing_rel"}
+}
+```
+
+It breaks at the second hop. `onGet` of `app://self/categories` declares no `goAuthor`; the only rel there is `goCategory`.
+When it really runs, BEAR.Resource throws `LinkRelException` at the same place. With
+`#link=self:goCategoryList,self:goCategory?id=1`, both hops are `ok` and the real request returns 200.
+
+How to read it:
+
+- `walks.default` follows BEAR.Resource's `Linker`; `walks.declared` follows the linker that story tests use. When they
+  differ, `divergesAt` is the first hop where they do.
+- `unresolved_href` means "the target could not be settled from the source", not "the chain is broken". The walk stops there
+  when the `href` is not written as a string, or has a variable in its path, such as `app://self/author/{id}`. A variable that
+  is only a query value, such as `app://self/author?id={authorId}`, is followed.
+- `needs_runtime` and `ambiguous` also mean that the source alone does not settle it.
+- To see how a chain was really followed, use the [Semantic Log](choosing-a-tool.md).
+
+## 15. Interpret results safely
 
 Every BEAR Semantic API result preserves the same envelope:
 

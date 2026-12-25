@@ -302,12 +302,16 @@ final class SemanticTools
     }
 
     /** @return array<string, mixed> */
-    public function resourceAttributes(string $resourceUri, ?string $contextPath = null): array
-    {
+    public function resourceAttributes(
+        string $resourceUri,
+        ?string $contextPath = null,
+        ?string $applicationContext = null,
+    ): array {
         return $this->query('bear/resource/attributes', [
             'uri' => $resourceUri,
             'contextPath' => $contextPath,
-        ]);
+            ...($applicationContext === null ? [] : ['applicationContext' => $applicationContext]),
+        ], self::uriResolution($applicationContext));
     }
 
     /** @return array<string, mixed> */
@@ -427,13 +431,15 @@ final class SemanticTools
         string $engine,
         ?string $contextPath = null,
         bool $includeDependencies = false,
+        ?string $applicationContext = null,
     ): array {
         $result = $this->query('bear/template/forResource', [
             'uri' => $resourceUri,
             'engine' => $engine,
             'contextPath' => $contextPath,
             ...($includeDependencies ? ['includeDependencies' => true] : []),
-        ]);
+            ...($applicationContext === null ? [] : ['applicationContext' => $applicationContext]),
+        ], self::uriResolution($applicationContext));
         if ($includeDependencies && ($result['status'] ?? null) === 'ok' && !isset($result['data']['dependencies'])) {
             return self::failure(
                 'unsupported',
@@ -459,12 +465,14 @@ final class SemanticTools
         string $resourceUri,
         ?string $contextPath = null,
         int $limit = 50,
+        ?string $applicationContext = null,
     ): array {
         return $this->query('bear/resource/references', [
             'uri' => $resourceUri,
             'contextPath' => $contextPath,
             'limit' => $limit,
-        ]);
+            ...($applicationContext === null ? [] : ['applicationContext' => $applicationContext]),
+        ], self::uriResolution($applicationContext));
     }
 
     /** @return array<string, mixed> */
@@ -472,12 +480,14 @@ final class SemanticTools
         string $resourceUri,
         ?string $contextPath = null,
         int $limit = 50,
+        ?string $applicationContext = null,
     ): array {
         return $this->query('bear/resource/incomingRelations', [
             'uri' => $resourceUri,
             'contextPath' => $contextPath,
             'limit' => $limit,
-        ]);
+            ...($applicationContext === null ? [] : ['applicationContext' => $applicationContext]),
+        ], self::uriResolution($applicationContext));
     }
 
     /** @return array<string, mixed> */
@@ -486,6 +496,7 @@ final class SemanticTools
         ?string $contextPath = null,
         string $method = 'get',
         ?string $linker = null,
+        ?string $applicationContext = null,
     ): array {
         $params = [
             'uri' => $uri,
@@ -497,21 +508,29 @@ final class SemanticTools
             $params['linker'] = $linker;
         }
 
+        if ($applicationContext !== null) {
+            $params['applicationContext'] = $applicationContext;
+        }
+
         // An extension without the resourceLinkChain capability answers unsupported here.
-        return $this->query('bear/resource/followLinks', $params, 'resourceLinkChain');
+        return $this->query('bear/resource/followLinks', $params, [
+            'resourceLinkChain',
+            ...self::uriResolution($applicationContext),
+        ]);
     }
 
     /**
      * @param array<string, mixed> $params
+     * @param string|list<string>|null $capabilities
      * @return array<string, mixed>
      */
-    private function query(string $method, array $params, ?string $capability = null): array
+    private function query(string $method, array $params, string|array|null $capabilities = null): array
     {
         $failure = $this->preflight($method);
         if ($failure !== null) {
             return $failure;
         }
-        if ($capability !== null && !isset($this->availableCapabilities[$capability])) {
+        if (array_diff((array) $capabilities, array_keys($this->availableCapabilities)) !== []) {
             return self::failure(
                 'unsupported',
                 'semantic_capability_unavailable',
@@ -520,6 +539,16 @@ final class SemanticTools
         }
 
         return $this->forward($method, $params);
+    }
+
+    /**
+     * An older extension does not know the context on these requests, so it is refused rather than ignored.
+     *
+     * @return list<string>
+     */
+    private static function uriResolution(?string $applicationContext): array
+    {
+        return $applicationContext === null ? [] : ['uriResolutionContext'];
     }
 
     /** @return array<string, mixed>|null */

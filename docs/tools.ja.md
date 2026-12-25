@@ -105,6 +105,20 @@ PSR-4（一致するprefixを長い順にすべて試す）と、Composerが作�
 `classAttributesNotRead`に並び、「layoutではない」とは扱いません。`layout`が返るのは宣言であり、書き込みや無効化が
 どこへ届くかは、上流の`qr-graph`（`bear/query-repository-graph`）が静的に計算します。BEAR MCPは計算しません。
 
+Resource URIを受け取る道具（`bear_resource_describe`・`bear_resource_attributes`・`bear_resource_references`・
+`bear_resource_incoming_relations`・`bear_resource_follow_links`・`bear_template_for_resource`・`bear_schema_lookup`・
+`bear_contract_compare`）は、BEARのクラスの規約でResourceを探します。`applicationContext`を渡すと、そのcontextでも同じ
+決まりが使われるかを`coverage.uriResolution`で知らせます。見つかるResourceは変わりません。
+
+| `status` | 意味 |
+|---|---|
+| `standard` | BEARの決まりのまま。URIどおりのクラスだけが見つかるので、`resolvedVia: heuristic`のResourceは、そのURIでは見つからない |
+| `application_defined` | アプリがURIの決まりを差し替えている。場所は`replacedBy[]`の`path`と`line`。そのPHPは実行も再現もしないので、答え（`not_found`も）は推定 |
+| `unknown` | 読み取れない。理由は`reason` |
+
+`provisional: true`は、読めなかったmoduleがあり、差し替えを見落としている可能性があることを示します。この知らせを出せない
+古い拡張では、`unsupported`を返します（以前から`applicationContext`を受け取る`describe`・`schema`・`contract`は、知らせが付かないだけです）。
+
 `bear_resource_follow_links`は、`page://self/#link=self:goContactForm,self:doSubmitContact{?form*}`のような
 `#link=`の連鎖を、アプリを動かさずにたどります。ストーリーやlinkのURIをテストの前に確かめるとき、hopごとにどの
 `#[Link]`が使われるかを知りたいとき、連鎖がどこで切れるかを知りたいときに使います。URIは、コードやテストに書かれた
@@ -117,7 +131,7 @@ PSR-4（一致するprefixを長い順にすべて試す）と、Composerが作�
 `divergesAt`は、2つが最初に分かれるhopの番号です（rootのリクエストの時点で違うときは`-1`）。2つが同じなら、項目ごと返りません。
 
 hopの`status`は、`ok`のほか、`missing_rel`・`unresolved_href`・`no_method`・`redirect_without_location`・
-`redirects_again`（ここで切れる）、`not_followed`（`crawl`）、`needs_runtime`、`not_reached`（手前で止まった）です。
+`redirects_again`（ここで止まる。`unresolved_href`は、行き先をソースから決められないという意味で、実行時にはたどれることがある）、`not_followed`（`crawl`）、`needs_runtime`、`not_reached`（手前で止まった）です。
 `needs_runtime`と、`end.status`の`ambiguous`は、ソースだけでは決められないという意味で、候補を並べて1つに決めません。
 `inferred: "next_rel"`は推測です。候補が複数あり、次のrelを宣言しているものが1つだけだったのでそれを選んだもので、
 実行時には別の候補になることがあります。`resourceLinkChain`を知らせない古い拡張では`unsupported`を返します。
@@ -200,7 +214,7 @@ server起動時のworkspaceを起点に解決されます。git worktreeや別�
 
 ## 安全境界
 
-全32 toolはread-onlyです。MCP serverは次の操作を行いません。
+全33 toolはread-onlyです。MCP serverは次の操作を行いません。
 
 - BEAR applicationや任意PHPの実行
 - templateのrender

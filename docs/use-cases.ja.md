@@ -4,8 +4,9 @@ BEAR.Sunday MCP Serverは、保存済みの1つのworkspaceについて、AIク�
 事実を提供します。テキスト検索を完全に置き換えるものではありません。対応済みのBEAR概念は
 最初にSemantic toolで調べ、返されたファイルを読み、Semantic Model外のコードだけを検索します。
 
-利用できる32 toolの入力と結果は[MCPツール一覧](tools.ja.md)、実装・検証状況は
-[プロジェクト現在地点](project-status.ja.md)にまとめています。
+利用できる33 toolの入力と結果は[MCPツール一覧](tools.ja.md)、実装・検証状況は
+[プロジェクト現在地点](project-status.ja.md)にまとめています。`qr-graph`や意味ログとの使い分けは
+[3つの道具の選び方](choosing-a-tool.ja.md)を見てください。
 
 ## AIクライアント用Skill
 
@@ -387,7 +388,45 @@ classをアプリのautoloaderで読み込みます。BEAR MCPは`qr-graph`を�
 [BEAR.QueryRepositoryGraphのREADME](https://github.com/bearsunday/BEAR.QueryRepositoryGraph)を
 見てください。
 
-## 14. 結果を安全に解釈する
+## 14. `#link=`のURIを、テストの前にたどる
+
+質問例:
+
+```text
+app://self/category?id=1#link=self:goCategoryList,self:goAuthor というURIは、最後までたどれますか。
+どこかで切れるなら、その場所と、使えるrelを教えてください。
+```
+
+`bear_resource_follow_links`に、URIを書かれたまま渡します。
+
+BEAR.Kataでの結果（`walks.default`の`hops`と`end`。一部の項目を省略）:
+
+```json
+{
+  "hops": [
+    {"index": 0, "rel": "goCategoryList", "status": "ok",
+     "link": {"file": "src/Resource/App/Category.php", "line": 29, "href": "app://self/categories"}},
+    {"index": 1, "rel": "goAuthor", "status": "missing_rel", "declaredRels": ["goCategory"]}
+  ],
+  "end": {"status": "stopped", "stoppedAt": 1, "reason": "missing_rel"}
+}
+```
+
+2つ目で切れます。`app://self/categories`の`onGet`には`goAuthor`がなく、使えるのは`goCategory`だけです。
+実際に動かしても、BEAR.Resourceは同じ所で`LinkRelException`を投げます。
+`#link=self:goCategoryList,self:goCategory?id=1`に直すと、2つとも`ok`になり、実際のリクエストも200を返します。
+
+読み方:
+
+- `walks.default`はBEAR.Resourceの`Linker`、`walks.declared`はストーリーテストが使うLinkerのたどり方です。
+  結果が分かれるときは、最初に分かれるhopが`divergesAt`に出ます。
+- `unresolved_href`は「切れている」ではなく「行き先をソースから決められなかった」です。`href`が文字列で書かれていない
+  ときや、`app://self/author/{id}`のようにpathに変数があるときに止まります。`app://self/author?id={authorId}`のように
+  変数がqueryの値だけなら、最後までたどれます。
+- `needs_runtime`と`ambiguous`も、ソースだけでは決まらないという意味です。
+- 実際にどうたどったかは、[意味ログ](choosing-a-tool.ja.md)で見ます。
+
+## 15. 結果を安全に解釈する
 
 すべてのBEAR Semantic API resultは同じenvelopeを保ちます。
 

@@ -126,7 +126,7 @@ codex mcp add bear-sunday -- \
   --workspace=/absolute/path/to/bear-project
 ```
 
-詳しい要件、Claude Codeやほかのクライアントへの登録方法、全32ツールの仕様は
+詳しい要件、Claude Codeやほかのクライアントへの登録方法、全33ツールの仕様は
 [通常のREADME](README.md)にあります。
 
 ## 理解できたか確かめる四つの質問

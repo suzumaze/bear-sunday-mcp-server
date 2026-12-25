@@ -15,6 +15,13 @@ use Mcp\Server;
 final class McpServerFactory
 {
     /** Maximum item count for contract coverage; project diagnostics preserves its published 200-item input range. */
+    /** What a context adds to a tool that finds a Resource by URI. */
+    private const URI_RESOLUTION = ' The URI is still looked up by class convention; coverage.uriResolution.status '
+        . 'then says whether this context does the same: standard (BEAR\'s own rule; a Resource with resolvedVia '
+        . 'heuristic is then not at that URI), application_defined (the application binds its own rule at '
+        . 'replacedBy[].path and line, which is not evaluated, so the Resource, or not_found, is an estimate) or '
+        . 'unknown.';
+
     private const PROJECT_REPORT_MAX_ITEMS = 100;
 
     public static function create(SemanticTools $tools, StandardLspTools $lspTools): Server
@@ -368,7 +375,7 @@ final class McpServerFactory
                 . 'be settled.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
-                'applicationContext' => self::applicationContextSchema(),
+                'applicationContext' => self::applicationContextSchema(self::URI_RESOLUTION),
                 'uri' => self::uriSchema(),
                 'contextPath' => self::pathSchema('Optional workspace-relative context path.'),
                 'incomingLimit' => [
@@ -394,6 +401,7 @@ final class McpServerFactory
                 . 'overrides has origin overridden. A layout the Resource declares is returned as layout.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
+                'applicationContext' => self::applicationContextSchema(self::URI_RESOLUTION),
                 'resourceUri' => self::uriSchema(),
                 'contextPath' => self::pathSchema('Optional workspace-relative context path.'),
             ], ['resourceUri']),
@@ -434,7 +442,7 @@ final class McpServerFactory
                 . 'This does not claim type, meaning, or behavioral compatibility.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
-                'applicationContext' => self::applicationContextSchema(),
+                'applicationContext' => self::applicationContextSchema(self::URI_RESOLUTION),
                 'resourceUri' => self::uriSchema(),
                 'method' => self::identifierSchema('Exact Resource method name such as onGet or onPost.'),
                 'schemaKind' => [
@@ -455,7 +463,7 @@ final class McpServerFactory
                 . 'raw JSON is never returned.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
-                'applicationContext' => self::applicationContextSchema(),
+                'applicationContext' => self::applicationContextSchema(self::URI_RESOLUTION),
                 'resourceUri' => self::uriSchema(),
                 'kind' => [
                     'type' => 'string',
@@ -522,6 +530,9 @@ final class McpServerFactory
                 . 'success data and includes the Resource and searched paths in partial.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
+                'applicationContext' => self::applicationContextSchema(
+                    self::URI_RESOLUTION . ' It also selects the Qiq template directory.',
+                ),
                 'resourceUri' => self::uriSchema(),
                 'engine' => self::templateEngineSchema(),
                 'includeDependencies' => ['type' => 'boolean',
@@ -553,6 +564,7 @@ final class McpServerFactory
                 . 'bear_resource_incoming_relations lists Link and Embed targets that cannot be read.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
+                'applicationContext' => self::applicationContextSchema(self::URI_RESOLUTION),
                 'resourceUri' => self::uriSchema(),
                 'contextPath' => self::pathSchema('Optional workspace-relative context path.'),
                 'limit' => self::limitSchema('Maximum number of references to return.'),
@@ -570,6 +582,7 @@ final class McpServerFactory
                 . 'point here; total is a lower bound when unresolvedTotal is not 0.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
+                'applicationContext' => self::applicationContextSchema(self::URI_RESOLUTION),
                 'resourceUri' => self::uriSchema(),
                 'contextPath' => self::pathSchema('Optional workspace-relative context path.'),
                 'limit' => self::limitSchema('Maximum number of incoming relations to return.'),
@@ -591,6 +604,7 @@ final class McpServerFactory
                 . 'rel), so the runtime may take another.',
             annotations: $annotations,
             inputSchema: self::objectSchema([
+                'applicationContext' => self::applicationContextSchema(self::URI_RESOLUTION),
                 'uri' => [
                     'type' => 'string',
                     'maxLength' => 2048,
@@ -732,14 +746,14 @@ final class McpServerFactory
     }
 
     /** @return array<string,mixed> */
-    private static function applicationContextSchema(): array
+    private static function applicationContextSchema(string $effect = ''): array
     {
         return [
             'type' => 'string',
             'maxLength' => 2048,
             'pattern' => '^[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*$',
             'description' => 'Explicit BEAR context, such as prod-html-app. List the candidates with '
-                . 'bear_app_context_list first; do not infer it from candidate order.',
+                . 'bear_app_context_list first; do not infer it from candidate order.' . $effect,
         ];
     }
 

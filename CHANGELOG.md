@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.12.20] - 2026-12-24
+
+- Bundles BEAR extension v0.3.16. `bear_resource_describe` is fast from the second call on in applications with more
+  than 2,000 PHP files, and with `applicationContext` it finds the Qiq template through that context alone.
+- `bear_resource_follow_links` follows an `href` with a variable in its query value, such as
+  `app://self/author?id={authorId}`. It stopped there with `unresolved_href` before. A variable in the path still stops.
+- `bear_resource_attributes`, `bear_resource_references`, `bear_resource_incoming_relations`,
+  `bear_resource_follow_links` and `bear_template_for_resource` accept `applicationContext`. These and the tools that
+  already accepted it with a Resource URI (`bear_resource_describe`, `bear_schema_lookup`, `bear_contract_compare`) then
+  report in `coverage.uriResolution` whether that context finds Resources by BEAR's own rule. When the application binds
+  its own rule, the answer is `application_defined` with the file and line; that PHP is not run or imitated, so the
+  Resource found is an estimate. Answers without a context do not change. Needs an extension that advertises
+  `uriResolutionContext`; the five tools answer `unsupported` to a context otherwise.
+- Documentation: a page on choosing between BEAR MCP, `qr-graph` and the Semantic Log, a use case for
+  `bear_resource_follow_links`, and the tool count corrected to 33.
+
 ## [0.12.19] - 2026-12-18
 
 - Bundles BEAR extension v0.3.15, which reads Resources the way PHP and BEAR.QueryRepository 1.21 see them.

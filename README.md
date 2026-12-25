@@ -68,9 +68,10 @@ constant records, not methods, and does not claim that its index is current.
 
 See [Project status](docs/project-status.md) ([日本語](docs/project-status.ja.md)) for the
 implemented boundary, real-workspace verification evidence, and deferred experiments.
-See the [tool table below](#tools) ([日本語の全32ツール一覧](docs/tools.ja.md)) for the
+See the [tool table below](#tools) ([日本語の全33ツール一覧](docs/tools.ja.md)) for the
 complete inventory, and [Use cases](docs/use-cases.md) ([日本語](docs/use-cases.ja.md))
-for task-oriented workflows.
+for task-oriented workflows. [Choosing between three tools](docs/choosing-a-tool.md)
+([日本語](docs/choosing-a-tool.ja.md)) says when to use `qr-graph` or the Semantic Log instead.
 
 ## Requirements
 
@@ -80,7 +81,7 @@ for task-oriented workflows.
 - Git (the install applies small patches to the bundled Phpactor; see `patches/`)
 
 The standard installation bundles Phpactor 2026.07.22.0 and
-`suzumaze/bear-phpactor-extension` in the `^0.3.15` range. If you override `--phpactor`
+`suzumaze/bear-phpactor-extension` in the `^0.3.16` range. If you override `--phpactor`
 with an older compatible installation, each MCP tool checks that its backing semantic
 request is advertised; an unavailable request returns `unsupported` without being sent.
 
@@ -491,12 +492,20 @@ project diagnostics accept an optional `applicationContext`. Explicit schema fil
 use source-composed directory bindings. Without a context, competing configurations
 stay candidates; unresolved settings do not silently select conventional files.
 Read `directorySelection` and diagnostic `skippedChecks` before interpreting absence.
+
+The tools that take a Resource URI (`bear_resource_describe`, `bear_resource_attributes`,
+`bear_resource_references`, `bear_resource_incoming_relations`, `bear_resource_follow_links`,
+`bear_template_for_resource`, `bear_schema_lookup` and `bear_contract_compare`) find the Resource by BEAR's
+class convention. With `applicationContext`, `coverage.uriResolution` says whether that context does the same.
+`application_defined` means the application binds its own URI rule in PHP. The server does not run or imitate
+that PHP; it gives the file and line of the binding, and the Resource it found is an estimate.
+
 SQL misses similarly report `coverage.suggestionScan` so a bounded search is not
 mistaken for exhaustive absence.
 
 These tools require an engine advertising their corresponding requests:
 `bear/app/contexts`, `bear/di/bindingLookup`, `bear/di/moduleGraph`,
-`bear/attribute/catalog`, and `bear/aop/applications`. The bundled extension v0.3.15 provides
+`bear/attribute/catalog`, and `bear/aop/applications`. The bundled extension v0.3.16 provides
 these requests. An older or otherwise incompatible engine returns `unsupported` instead of
 fabricating a result. The matching extension checkout is tested with:
 
